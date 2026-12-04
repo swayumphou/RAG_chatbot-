@@ -184,6 +184,24 @@ def test_prompt_asks_for_the_chosen_language(chunks):
     assert "Write the answer in English" in english[0]["content"]
 
 
+def test_a_khmer_question_is_answered_in_khmer(chunks, client, monkeypatch):
+    course = first_course(chunks)
+    asked = []
+
+    def fake_llm(question, sources, language):
+        asked.append(language)
+        return f"answer [Source: {course.title}]"
+
+    monkeypatch.setattr(dse, "synthesize", fake_llm)
+    khmer_question = f"តើ {course.title} មានប៉ុន្មានក្រេឌីត?"
+    # Khmer script -> Khmer, even if the chat's language is English (e.g. after a restart).
+    dse.answer_dse(khmer_question, client, FakeEmbedder(), 0.3, True, "en", DSE_TEST)
+    # Latin script -> the chosen language.
+    dse.answer_dse(course.title, client, FakeEmbedder(), 0.3, True, "en", DSE_TEST)
+    dse.answer_dse(course.title, client, FakeEmbedder(), 0.3, True, "km", DSE_TEST)
+    assert asked == ["km", "en", "km"]
+
+
 def test_answer_service_dse_mode_never_searches_senior_projects(tmp_path, monkeypatch):
     def no_senior_search(*args, **kwargs):
         raise AssertionError("DSE mode must not search the senior-project collection")

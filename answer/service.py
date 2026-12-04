@@ -37,7 +37,7 @@ from qdrant_client import models
 from answer.prompts import LLM_NO_ANSWER, LLMError, synthesize
 from answer.validate import validate_citations
 from config import ABSTAIN_THRESHOLD
-from curriculum.service import answer_dse
+from curriculum.service import answer_dse, answer_language
 from logging_config import counters, log_answer_validation
 from retrieval.entity import SeniorResolution, resolve_senior
 from retrieval.filters import build_facet_filter, facet_counts
@@ -189,7 +189,9 @@ def search_path(result, routed, ctx: Context):
 def try_llm(result: AnswerResult):
     """Let Gemma write the answer. Any problem -> keep the extractive answer."""
     try:
-        draft = synthesize(result.query, result.citations)
+        # A question in Khmer script is answered in Khmer; otherwise the chat's language.
+        language = answer_language(result.query, result.language)
+        draft = synthesize(result.query, result.citations, language)
     except LLMError as error:
         result.mode = "extractive_fallback"
         log_answer_validation("extractive_fallback", reason=str(error), query_id=result.query_id)

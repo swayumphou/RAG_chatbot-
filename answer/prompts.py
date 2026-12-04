@@ -34,6 +34,8 @@ Rules:
 4. Never invent a senior name, supervisor, year, or repository link.
 5. Keep the answer under 900 characters — it is delivered as a Telegram message."""
 
+LANGUAGE_NAMES = {"en": "English", "km": "Khmer"}
+
 
 class LLMError(RuntimeError):
     """Any LLM problem. The answer service then serves the extractive answer."""
@@ -51,8 +53,8 @@ class LLMTruncated(LLMError):
     """The model hit num_predict and stopped mid-answer (done_reason == "length")."""
 
 
-def build_messages(query: str, citations) -> list[dict]:
-    """System prompt + one user message with the passages and the question."""
+def build_messages(query: str, citations, language: str = "en") -> list[dict]:
+    """System prompt (+ the answer language, ADR-006) and one user message with the passages."""
     blocks = []
     for c in citations:
         header = f"[Project: {c.title}, p.{c.page_number}]"
@@ -65,7 +67,11 @@ def build_messages(query: str, citations) -> list[dict]:
         )
     context = "\n\n".join(blocks)
     user = f"<retrieved_projects>\n{context}\n</retrieved_projects>\n\nQuestion: {query}"
-    return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+    system = (
+        f"{SYSTEM_PROMPT}\n6. Write the answer in {LANGUAGE_NAMES.get(language, 'English')}. "
+        "Keep project titles, names, and citations exactly as given."
+    )
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
 def call_ollama(payload: dict, url: str) -> dict:
@@ -82,13 +88,13 @@ def call_ollama(payload: dict, url: str) -> dict:
         raise LLMUnavailable("Ollama returned invalid JSON") from error
 
 
-def synthesize(query, citations) -> str:
+def synthesize(query, citations, language="en") -> str:
     """Ask Gemma for an answer. Raises LLMError on timeout, connection error, or cut-off."""
     config = get_config()
     model = config.ollama_model  # pinned tag, e.g. gemma4:12b-it-qat
     payload = {
         "model": model,
-        "messages": build_messages(query, citations),
+        "messages": build_messages(query, citations, language),
         "stream": False,
         # No hidden reasoning: thinking tokens count toward num_predict and can
         # cut the answer off (LLMTruncated), and they make answers slower.

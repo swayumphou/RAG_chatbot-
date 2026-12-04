@@ -231,14 +231,14 @@ def test_token_comes_from_the_environment(monkeypatch):
 async def test_commands_and_plain_text_call_one_service(context, calls, db):
     # Plain text -> one topic search, "typing...", a project card, and the rating buttons.
     await handlers.on_text(update_for("khmer ocr"), context)
-    assert calls == [("khmer ocr", {})]
+    assert calls == [("khmer ocr", {"language": "en"})]
     assert context.bot.actions == ["typing"]
     assert "<b>Khmer Handwritten Text Recognition with Tesseract</b>" in texts(context)[0]
 
     # /search is the same path as plain text.
     context.args = ["khmer", "handwriting"]
     await handlers.on_search(update_for(), context)
-    assert calls[-1] == ("khmer handwriting", {})
+    assert calls[-1] == ("khmer handwriting", {"language": "en"})
 
     # /senior is always a name lookup; /year is a facet filter.
     context.args = ["Sok", "Dara"]
@@ -369,7 +369,23 @@ async def test_senior_help_mode_searches_as_before(context, calls):
     assert texts(context)[-1] == i18n.text("help", "km")
 
     await handlers.on_text(update_for("khmer ocr"), context)
-    assert calls == [("khmer ocr", {})]  # one service call, as in V2.0
+    assert calls == [("khmer ocr", {"language": "km"})]  # one call; Gemma answers in Khmer
+
+    # The card and the rating prompt are in Khmer; the project title is not translated.
+    card = [m for m in context.bot.sent if "Khmer Handwritten Text Recognition" in m["text"]][0]
+    assert "ត្រូវគ្នាតាម៖" in card["text"]
+    assert "សេចក្តីសង្ខេប" in [b.text for b in buttons(card)]
+    assert texts(context)[-1] == i18n.text("rate_prompt", "km")
+
+
+async def test_khmer_chat_gets_khmer_senior_help_messages(context, calls, monkeypatch):
+    context.chat_data["lang"] = "km"
+    monkeypatch.setattr(service, "hybrid_retrieve", lambda *args, **kwargs: [])
+    await handlers.on_text(update_for("rice price forecasting"), context)
+    assert i18n.text("abstain", "km") in texts(context)
+
+    await handlers.on_callback(update_for(button="pg:nothing:1"), context)
+    assert texts(context)[-1] == i18n.text("expired", "km")
 
 
 def fake_dse_answer(monkeypatch, outcome):

@@ -191,8 +191,9 @@ class SpyLLM:
         self.reply = reply
         self.calls = []
 
-    def __call__(self, query, citations):
+    def __call__(self, query, citations, language="en"):
         self.calls.append((query, list(citations)))
+        self.languages = getattr(self, "languages", []) + [language]
         return self.reply
 
 
@@ -547,3 +548,28 @@ def route_of(text, db):
     from retrieval.intent import route
 
     return route(text, db).intent
+
+
+# ---------------------------------------------------------------- ADR-006: answer language
+
+
+def test_gemma_answers_in_the_chosen_or_question_language(db, monkeypatch):
+    """Senior Help: Khmer script -> Khmer; otherwise the chat's language (default English)."""
+    spy = SpyLLM(reply="unused")
+    monkeypatch.setattr(service, "synthesize", spy)
+    monkeypatch.setattr(service, "hybrid_retrieve", FakeSearch([project("dse2024-001", 0.80)]))
+    ask = {"abstain_threshold": 0.45, "enable_llm": True, "intent": "ANSWER"}
+    answer("who built khmer ocr", NoQdrant(), None, db, **ask)
+    answer("who built khmer ocr", NoQdrant(), None, db, **ask, language="km")
+    answer("តើនរណាបានធ្វើ khmer ocr?", NoQdrant(), None, db, **ask, language="en")
+    assert spy.languages == ["en", "km", "km"]
+
+
+def test_prompt_names_the_answer_language(db):
+    from answer.prompts import build_messages
+
+    citations = make_citations([project("dse2024-001")], db)
+    assert "Write the answer in English" in build_messages("q", citations)[0]["content"]
+    khmer = build_messages("q", citations, "km")[0]["content"]
+    assert "Write the answer in Khmer" in khmer
+    assert "citations exactly as given" in khmer

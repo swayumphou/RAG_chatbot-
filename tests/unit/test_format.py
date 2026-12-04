@@ -252,3 +252,22 @@ def test_candidate_keyboard_has_one_button_per_senior():
         ("Keo Sophea — ITE 2024", "pick:3f9a1c2e:1"),
     ]
     assert all(len(b.callback_data.encode()) <= MAX_CALLBACK for b in buttons(markup))
+
+
+# ---------------------------------------------------------------- ADR-006: Khmer
+
+
+def test_khmer_card_translates_labels_but_not_the_evidence():
+    text, markup = project_card(citation(), page=0, total=2, lang="km")
+    lines = text.split("\n")
+    assert (
+        lines[0] == "<b>Khmer Handwritten Text Recognition with Tesseract</b>"
+    )  # title as written
+    assert lines[1] == "Sok Dara, Chan Sreyneang · 2024 · DSE · គ្រូណែនាំ sup-003"
+    assert "We segment Khmer handwriting into lines and characters." in text  # passage verbatim
+    assert "— Khmer Handwritten Text Recognition with Tesseract, p.3" in text  # citation as is
+    assert text.endswith("<i>ត្រូវគ្នាតាម៖ អត្ថន័យ + ពាក្យគន្លឹះ</i>")
+    assert "សេចក្តីសង្ខេប" in labels(markup) and "បន្ទាប់ ▶" in labels(markup)
+    assert "Abstract" not in labels(markup)
+    # The button data does not change with the language.
+    assert [b.callback_data for b in buttons(markup)][0] == "ab:dse2024-001"

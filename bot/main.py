@@ -18,16 +18,14 @@ import sys
 
 from telegram.ext import ApplicationBuilder
 
-from bot import handlers
+from bot import handlers, i18n
 from bot.sender import ChatThrottle, RecentReplies
 from config import ConfigError, get_config
 from logging_config import configure_logging, log_startup
 
 logger = logging.getLogger(__name__)
 
-ERROR_HINT = (
-    "Sorry, something went wrong. Try a topic (khmer ocr), /senior &lt;name&gt;, or /year 2024."
-)
+ERROR_HINT = i18n.text("error_hint", "en")
 
 
 def build_application(token, deps):
@@ -45,7 +43,9 @@ async def on_error(update, context):
     chat = getattr(update, "effective_chat", None)  # some errors come without a chat
     if chat is not None:
         try:
-            await context.bot.send_message(chat_id=chat.id, text=ERROR_HINT, parse_mode="HTML")
+            chat_data = getattr(context, "chat_data", None) or {}
+            hint = i18n.text("error_hint", chat_data.get("lang"))
+            await context.bot.send_message(chat_id=chat.id, text=hint, parse_mode="HTML")
         except Exception as error:
             logger.warning("could not send the error hint: %r", error)
 

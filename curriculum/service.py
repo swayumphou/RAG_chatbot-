@@ -31,6 +31,13 @@ NO_ANSWER = "No DSE source covers this question."
 LANGUAGES = {"en": "English", "km": "Khmer"}
 TIMEOUT_SECONDS = 120.0
 CITE_RE = re.compile(r"\[Source:\s*([^\]]+?)\s*\]")
+KHMER_RE = re.compile(r"[ក-៿]")  # the Khmer script block
+
+
+def answer_language(question, language="en") -> str:
+    """A question written in Khmer script is answered in Khmer; otherwise the chosen language."""
+    return "km" if KHMER_RE.search(question or "") else language
+
 
 SYSTEM_PROMPT = f"""You answer questions about the Data Science and Engineering (DSE)
 bachelor degree at the Royal University of Phnom Penh (RUPP), using ONLY the passages
@@ -198,7 +205,7 @@ def answer_dse(
     if not enable_llm:
         return result
     try:
-        draft = synthesize(question, sources, language)
+        draft = synthesize(question, sources, answer_language(question, language))
     except DseLLMError as error:
         logger.warning("dse llm fallback: %s", error)
         result.mode = "extractive_fallback"

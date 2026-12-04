@@ -86,7 +86,9 @@ def test_bad_citation_returns_extractive_fallback_and_logs(db, monkeypatch):
     )
     monkeypatch.setattr(service, "hybrid_retrieve", lambda *args, **kwargs: [retrieved])
     # Gemma "answers" with a page that was never retrieved.
-    monkeypatch.setattr(service, "synthesize", lambda q, c: f"Done [Project: {TITLE}, p.9]")
+    monkeypatch.setattr(
+        service, "synthesize", lambda q, c, language="en": f"Done [Project: {TITLE}, p.9]"
+    )
     events = []
     monkeypatch.setattr(service, "log_answer_validation", lambda event, **kw: events.append(event))
 

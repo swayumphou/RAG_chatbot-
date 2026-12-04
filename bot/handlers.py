@@ -24,11 +24,10 @@ import re
 from telegram.constants import ChatAction, ChatType
 from telegram.ext import CallbackQueryHandler, CommandHandler, MessageHandler, filters
 
-from answer.consent import CONSENT_DENIED, can_relay
+from answer.consent import can_relay
 from answer.service import answer, log_result
 from bot import i18n, relay, state
 from bot.format import (
-    RATE_PROMPT,
     SEND_OPTIONS,
     abstain_text,
     abstract_card,
@@ -54,14 +53,14 @@ ABOUT = i18n.text("about", "en")
 SEARCH_USAGE = i18n.text("search_usage", "en")
 SENIOR_USAGE = i18n.text("senior_usage", "en")
 YEAR_USAGE = i18n.text("year_usage", "en")
-EXPIRED = "This button has expired. Please send your search again."
-RELAY_ASK = "Type your message for {name}. It is sent without your Telegram name or ID."
-RELAY_SENT = "Your message was delivered."
-RELAY_QUEUED = "Your message is saved. The senior will see it the next time they open the bot."
-RELAY_REFUSED = "Your message could not be sent (no consent, or too many messages this hour)."
-REPLY_ASK = "Type your reply. The student will not see your Telegram name or ID."
-REPLY_SENT = "Your reply was sent."
-REPLY_FAILED = "The student is not reachable right now. Please try again later."
+EXPIRED = i18n.text("expired", "en")
+RELAY_ASK = i18n.text("relay_ask", "en")
+RELAY_SENT = i18n.text("relay_sent", "en")
+RELAY_QUEUED = i18n.text("relay_queued", "en")
+RELAY_REFUSED = i18n.text("relay_refused", "en")
+REPLY_ASK = i18n.text("reply_ask", "en")
+REPLY_SENT = i18n.text("reply_sent", "en")
+REPLY_FAILED = i18n.text("reply_failed", "en")
 
 # New messages in private chats only: groups and edited messages are ignored.
 PRIVATE_NEW = filters.ChatType.PRIVATE & filters.UpdateType.MESSAGE
@@ -200,51 +199,62 @@ def record_click(context, project_id=None, senior_id=None):
 async def show(update, context, result):
     """Format one AnswerResult and send it."""
     chat_id = update.effective_chat.id
+    language = lang(context)
 
     if result.route == "DSE":  # DSE Course: no project cards, no rating (not in query_log)
-        await say(context, chat_id, dse_answer_text(result, lang(context)))
+        await say(context, chat_id, dse_answer_text(result, language))
     elif result.mode == "portfolio":
         await show_portfolio(context, chat_id, result.portfolio)
         if result.answer:  # "Sok Dara's OCR project" with no matching project
-            await say(context, chat_id, esc(result.answer))
+            await say(context, chat_id, no_topic_match_text(result, language))
     elif result.mode == "ambiguous":
         candidates = list(result.resolution.candidates)
         key = state.put_candidates([c["senior_id"] for c in candidates])
         names = {c.get("full_name_latin") for c in candidates}
         name = names.pop() if len(names) == 1 else result.query
-        text, markup = candidate_keyboard(name, candidates, key)
+        text, markup = candidate_keyboard(name, candidates, key, language)
         await say(context, chat_id, text, markup)
     elif result.mode == "not_found":
-        await say(context, chat_id, not_found_text(result))
+        await say(context, chat_id, not_found_text(result, language))
     elif result.mode == "abstain":
-        await say(context, chat_id, abstain_text(result))
+        await say(context, chat_id, abstain_text(result, language))
         await ask_for_rating(context, chat_id, result)
     elif result.mode == "project":
-        text, markup = abstract_card(result.citations[0])
+        text, markup = abstract_card(result.citations[0], language)
         await say(context, chat_id, text, markup)
     else:  # extractive, llm, extractive_fallback (topic search, question, facet browse)
         if result.route == "FACET_BROWSE":
-            text, markup = facet_header(result.facets, result.facet_counts)
+            text, markup = facet_header(result.facets, result.facet_counts, language)
             await say(context, chat_id, text, markup)
         if result.mode == "llm":
             await say(context, chat_id, esc(result.answer))
         if result.citations:
             key = state.put_pager(result.query_id, 0, result.citations)
             context.chat_data["pager"] = key
-            text, markup = project_card(result.citations[0], 0, len(result.citations))
+            text, markup = project_card(result.citations[0], 0, len(result.citations), language)
             await say(context, chat_id, text, markup)
         await ask_for_rating(context, chat_id, result)
 
 
 async def show_portfolio(context, chat_id, portfolio, page=0):
     senior_row = context.bot_data["db"].get_senior(portfolio.senior["senior_id"])
-    text, markup = portfolio_page(portfolio, page, can_relay(senior_row))
+    text, markup = portfolio_page(portfolio, page, can_relay(senior_row), lang(context))
     await say(context, chat_id, text, markup)
+
+
+def no_topic_match_text(result, language):
+    """'None of Sok Dara's indexed projects matched ...' in the chat's language."""
+    if language == "en":
+        return esc(result.answer)  # the service's own sentence
+    name = result.portfolio.senior["full_name_latin"]
+    topic = result.normalized_query
+    return esc(i18n.text("no_topic_match", language).format(name=name, topic=topic))
 
 
 async def ask_for_rating(context, chat_id, result):
     if result.query:  # only typed searches are logged, so only they can be rated
-        await say(context, chat_id, RATE_PROMPT, rating_keyboard(result.query_id))
+        prompt = i18n.text("rate_prompt", lang(context))
+        await say(context, chat_id, prompt, rating_keyboard(result.query_id))
 
 
 # ---------------------------------------------------------------- commands
@@ -294,7 +304,10 @@ async def on_search(update, context):
     if not query:
         await say(context, update.effective_chat.id, i18n.text("search_usage", lang(context)))
         return
-    result = await ask(update, context, query, repeat_key=f"text:{query}")
+    language = lang(context)
+    result = await ask(
+        update, context, query, repeat_key=f"text:{language}:{query}", language=language
+    )
     await show(update, context, result)
 
 
@@ -336,7 +349,10 @@ async def on_text(update, context):
         result = await ask(update, context, text, repeat_key=key, mode="dse", language=language)
         await show(update, context, result)
         return
-    result = await ask(update, context, text, repeat_key=f"text:{text}")
+    language = lang(context)
+    result = await ask(
+        update, context, text, repeat_key=f"text:{language}:{text}", language=language
+    )
     await show(update, context, result)
 
 
@@ -382,7 +398,7 @@ async def on_callback(update, context):
         key, _, index = value.partition(":")
         senior_ids = state.get_candidates(key)
         if senior_ids is None or not index.isdigit() or int(index) >= len(senior_ids):
-            await say(context, chat.id, EXPIRED)
+            await say(context, chat.id, i18n.text("expired", lang(context)))
             return
         await show(update, context, await ask(update, context, senior_id=senior_ids[int(index)]))
     elif kind == "fc":  # facet chip: fc:<encoded facets>, "fc:" = Clear all
@@ -390,12 +406,13 @@ async def on_callback(update, context):
     elif kind == "rate":  # 👍/👎: rate:<query_id>:<1|-1>
         query_id, _, rating = value.rpartition(":")
         await asyncio.to_thread(context.bot_data["db"].rate, query_id, int(rating))
-        await query.edit_message_text("Thanks for the feedback.")  # the buttons disappear
+        thanks = i18n.text("rate_thanks", lang(context))
+        await query.edit_message_text(thanks)  # the buttons disappear
     elif kind == "relay":  # "Send a message" on a portfolio: relay:<senior_id>
         await start_relay(update, context, value)
     elif kind == "rr":  # "Reply" on a relayed message: rr:<relay_id>
         context.chat_data["reply_to"] = value
-        await say(context, chat.id, REPLY_ASK)
+        await say(context, chat.id, i18n.text("reply_ask", lang(context)))
 
 
 async def show_next_card(update, context, value):
@@ -403,15 +420,16 @@ async def show_next_card(update, context, value):
     project_id, _, page = value.rpartition(":")
     pager = state.get_pager(context.chat_data.get("pager"))
     if pager is None or not page.isdigit():
-        await say(context, chat_id, EXPIRED)
+        await say(context, chat_id, i18n.text("expired", lang(context)))
         return
     page = int(page)
     # The button must belong to the latest results of this chat.
     if not 0 < page < len(pager.citations) or pager.citations[page - 1].project_id != project_id:
-        await say(context, chat_id, EXPIRED)
+        await say(context, chat_id, i18n.text("expired", lang(context)))
         return
     pager.page = page
-    text, markup = project_card(pager.citations[page], page, len(pager.citations))
+    card = pager.citations[page]
+    text, markup = project_card(card, page, len(pager.citations), lang(context))
     await say(context, chat_id, text, markup)
 
 
@@ -422,10 +440,11 @@ async def start_relay(update, context, senior_id):
     chat_id = update.effective_chat.id
     senior = context.bot_data["db"].get_senior(senior_id)
     if not can_relay(senior):
-        await say(context, chat_id, esc(CONSENT_DENIED))
+        await say(context, chat_id, esc(i18n.text("consent_denied", lang(context))))
         return
     context.chat_data["relay_to"] = senior_id
-    await say(context, chat_id, esc(RELAY_ASK.format(name=senior["full_name_latin"])))
+    ask_text = i18n.text("relay_ask", lang(context)).format(name=senior["full_name_latin"])
+    await say(context, chat_id, esc(ask_text))
 
 
 async def send_relay_message(update, context, me, text):
@@ -434,11 +453,11 @@ async def send_relay_message(update, context, me, text):
     senior_id = context.chat_data.pop("relay_to")
     relay_id = relay.queue_relay(data["db"], senior_id, me, text)
     if relay_id is None:
-        await say(context, chat_id, RELAY_REFUSED)
+        await say(context, chat_id, i18n.text("relay_refused", lang(context)))
     elif await relay.deliver_relay(data["db"], relay_id, data["chats"], sender(context)):
-        await say(context, chat_id, RELAY_SENT)
+        await say(context, chat_id, i18n.text("relay_sent", lang(context)))
     else:
-        await say(context, chat_id, RELAY_QUEUED)
+        await say(context, chat_id, i18n.text("relay_queued", lang(context)))
 
 
 async def send_relay_reply(update, context, text):
@@ -446,6 +465,6 @@ async def send_relay_reply(update, context, text):
     data = context.bot_data
     relay_id = context.chat_data.pop("reply_to")
     if await relay.forward_reply(data["db"], relay_id, text, data["chats"], sender(context)):
-        await say(context, chat_id, REPLY_SENT)
+        await say(context, chat_id, i18n.text("reply_sent", lang(context)))
     else:
-        await say(context, chat_id, REPLY_FAILED)
+        await say(context, chat_id, i18n.text("reply_failed", lang(context)))

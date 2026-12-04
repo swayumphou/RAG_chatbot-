@@ -125,7 +125,7 @@ def test_llm_prompt_never_contains_contact_data(db, monkeypatch):
     monkeypatch.setattr(service, "hybrid_retrieve", lambda *args, **kwargs: [retrieved])
     prompts = []
 
-    def spy(query, citations):
+    def spy(query, citations, language="en"):
         prompts.append(build_messages(query, citations))
         return "No indexed project covers this question."
 

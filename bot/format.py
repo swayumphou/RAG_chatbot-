@@ -16,7 +16,7 @@ import logging
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
 
-from answer.consent import CONSENT_DENIED
+from answer.service import NOT_FOUND, PROJECT_NOT_FOUND
 from bot import i18n
 from bot.i18n import LANGUAGE_NAMES, LANGUAGES
 from retrieval.filters import decode_facets, encode_facets  # plain text helpers, no search
@@ -36,8 +36,8 @@ SEND_OPTIONS = {
 }
 
 MATCHED = {"dense": "semantic", "lexical": "keyword", "both": "semantic + keyword"}
-LOW_CONFIDENCE = "(low confidence)"
-RATE_PROMPT = "Was this helpful?"
+LOW_CONFIDENCE = i18n.text("low_confidence", "en")
+RATE_PROMPT = i18n.text("rate_prompt", "en")
 CONTACT_LABELS = {
     "github": "GitHub",
     "linkedin": "LinkedIn",
@@ -65,18 +65,18 @@ def keyboard(rows) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([row for row in rows if row])
 
 
-def details_line(citation) -> str:
+def details_line(citation, lang="en") -> str:
     """'Sok Dara, Chan Sreyneang · 2024 · DSE · Supervisor sup-003' (escaped)."""
     details = [", ".join(citation.authors), str(citation.year or ""), citation.program]
     if citation.supervisor_id:
-        details.append(f"Supervisor {citation.supervisor_id}")
+        details.append(i18n.text("supervisor", lang).format(id=citation.supervisor_id))
     return esc(" · ".join(part for part in details if part))
 
 
-def portfolio_buttons(citation) -> list:
+def portfolio_buttons(citation, lang="en") -> list:
     """One author: a 'Portfolio' button. Several authors: one button per author (T5.4)."""
     if len(citation.senior_ids) == 1:
-        return [callback_button("Portfolio", f"pf:{citation.senior_ids[0]}")]
+        return [callback_button(i18n.text("portfolio", lang), f"pf:{citation.senior_ids[0]}")]
     buttons = []
     for number, senior_id in enumerate(citation.senior_ids):
         name = citation.authors[number] if number < len(citation.authors) else senior_id
@@ -84,43 +84,47 @@ def portfolio_buttons(citation) -> list:
     return buttons
 
 
-def project_card(citation, page=0, total=1) -> tuple[str, InlineKeyboardMarkup]:
+def project_card(citation, page=0, total=1, lang="en") -> tuple[str, InlineKeyboardMarkup]:
     """One search result as (HTML text, buttons). `page` is this card's place in the results."""
     snippet = citation.snippet or ""
     if len(snippet) > MAX_SNIPPET:
         snippet = snippet[: MAX_SNIPPET - 1] + "…"  # the passage stays verbatim, only shortened
-    matched = MATCHED.get(citation.matched_by, citation.matched_by)
+    if citation.matched_by in MATCHED:
+        matched = i18n.text(f"matched_{citation.matched_by}", lang)
+    else:
+        matched = citation.matched_by
 
     lines = [
         f"<b>{esc(citation.title)}</b>",
-        details_line(citation),
+        details_line(citation, lang),
         "",
         esc(snippet),
         f"— {esc(citation.title)}, p.{citation.page_number}",
-        f"<i>matched: {esc(matched)}</i>",
+        f"<i>{esc(i18n.text('matched', lang).format(how=matched))}</i>",
     ]
     text = "\n".join(lines)
 
     # Buttons appear only when their data exists.
-    first_row = [callback_button("Abstract", f"ab:{citation.project_id}")]
+    first_row = [callback_button(i18n.text("abstract", lang), f"ab:{citation.project_id}")]
     if citation.repo_url:
         first_row.append(InlineKeyboardButton("Repo", url=citation.repo_url))
-    rows = [first_row, portfolio_buttons(citation)]
+    rows = [first_row, portfolio_buttons(citation, lang)]
     if page < total - 1:
-        rows.append([callback_button("Next ▶", f"pg:{citation.project_id}:{page + 1}")])
+        next_page = f"pg:{citation.project_id}:{page + 1}"
+        rows.append([callback_button(i18n.text("next", lang), next_page)])
     return text, keyboard(rows)
 
 
-def abstract_card(citation) -> tuple[str, InlineKeyboardMarkup]:
+def abstract_card(citation, lang="en") -> tuple[str, InlineKeyboardMarkup]:
     """One project with its full manifest abstract (Abstract button, proj_<id> deep link)."""
     lines = [
         f"<b>{esc(citation.title)}</b>",
-        details_line(citation),
+        details_line(citation, lang),
         "",
-        "<b>Abstract</b>",
+        f"<b>{esc(i18n.text('abstract', lang))}</b>",
         esc(citation.snippet),
     ]
-    rows = [portfolio_buttons(citation)]
+    rows = [portfolio_buttons(citation, lang)]
     if citation.repo_url:
         rows.append([InlineKeyboardButton("Repo", url=citation.repo_url)])
     return "\n".join(lines), keyboard(rows)
@@ -137,20 +141,22 @@ def contact_link(field, value) -> str:
     return f"{esc(label)}: {esc(value)}"
 
 
-def portfolio_card(portfolio) -> str:
+def portfolio_card(portfolio, lang="en") -> str:
     """Everything about one senior as HTML text. May be longer than one message."""
     senior = portfolio.senior
     name = esc(senior["full_name_latin"])
     if senior.get("full_name_khmer"):
         name += " · " + esc(senior["full_name_khmer"])
-    about = f"{senior['program']} · Cohort {senior['cohort_year']}"
+    cohort = i18n.text("cohort", lang).format(year=senior["cohort_year"])
+    about = f"{senior['program']} · {cohort}"
     if senior.get("supervisor_id"):
-        about += f" · Supervisor {senior['supervisor_id']}"
+        about += " · " + i18n.text("supervisor", lang).format(id=senior["supervisor_id"])
 
     lines = [f"<b>{name}</b>", esc(about)]
     if portfolio.metadata_only:
-        lines += ["", "<i>Metadata only: no documents of this senior are indexed yet.</i>"]
-    lines += ["", f"<b>Projects ({len(portfolio.projects)})</b>"]
+        lines += ["", f"<i>{esc(i18n.text('metadata_only', lang))}</i>"]
+    count = i18n.text("projects_count", lang).format(count=len(portfolio.projects))
+    lines += ["", f"<b>{esc(count)}</b>"]
     for number, project in enumerate(portfolio.projects, start=1):  # newest first
         lines.append(f"{number}. {esc(project['title_en'])} ({project['year']})")
 
@@ -158,34 +164,37 @@ def portfolio_card(portfolio) -> str:
     lines.append("")
     contact = senior.get("contact")
     if contact:
-        lines.append("Connect: " + " · ".join(contact_link(k, v) for k, v in contact.items()))
+        links = " · ".join(contact_link(k, v) for k, v in contact.items())
+        lines.append(esc(i18n.text("connect", lang)) + links)
     else:
-        lines.append(esc(CONSENT_DENIED))
+        lines.append(esc(i18n.text("consent_denied", lang)))
     return "\n".join(lines)
 
 
-def portfolio_page(portfolio, page=0, can_relay=False) -> tuple[str, InlineKeyboardMarkup]:
+def portfolio_page(
+    portfolio, page=0, can_relay=False, lang="en"
+) -> tuple[str, InlineKeyboardMarkup]:
     """One message of a portfolio, with 'Next ▶' when there is more and the relay button."""
-    pages = paginate(portfolio_card(portfolio))
+    pages = paginate(portfolio_card(portfolio, lang))
     page = max(0, min(page, len(pages) - 1))
     senior_id = portfolio.senior["senior_id"]
     rows = []
     if page < len(pages) - 1:
-        rows.append([callback_button("Next ▶", f"pf:{senior_id}:{page + 1}")])
+        rows.append([callback_button(i18n.text("next", lang), f"pf:{senior_id}:{page + 1}")])
     if can_relay:  # only with relay consent and a senior who has started the bot (T5.8)
-        rows.append([callback_button("Send a message", f"relay:{senior_id}")])
+        rows.append([callback_button(i18n.text("send_message", lang), f"relay:{senior_id}")])
     return pages[page], keyboard(rows)
 
 
 # ---------------------------------------------------------------- other replies
 
 
-def candidate_keyboard(name, candidates, key) -> tuple[str, InlineKeyboardMarkup]:
+def candidate_keyboard(name, candidates, key, lang="en") -> tuple[str, InlineKeyboardMarkup]:
     """'I found 2 seniors named X. Which one?' with one button per senior (T5.5).
 
     The buttons carry only `pick:<key>:<index>`; the list itself waits in bot/state.py.
     """
-    text = f"I found {len(candidates)} seniors named {esc(name)}. Which one?"
+    text = i18n.text("which_senior", lang).format(count=len(candidates), name=esc(name))
     rows = []
     for index, c in enumerate(candidates):
         label = f"{c.get('full_name_latin')} — {c.get('program')} {c.get('cohort_year')}"
@@ -193,22 +202,33 @@ def candidate_keyboard(name, candidates, key) -> tuple[str, InlineKeyboardMarkup
     return text, keyboard(rows)
 
 
-def not_found_text(result) -> str:
-    lines = [esc(result.answer)]
+# The service's fixed English messages -> i18n keys (anything else is shown as is).
+SERVICE_MESSAGES = {NOT_FOUND: "not_found", PROJECT_NOT_FOUND: "project_not_found"}
+
+
+def service_message(answer, lang="en") -> str:
+    """A fixed message from answer.service in the chat's language (escaped)."""
+    key = SERVICE_MESSAGES.get(answer)
+    return esc(i18n.text(key, lang) if key else answer)
+
+
+def not_found_text(result, lang="en") -> str:
+    lines = [service_message(result.answer, lang)]
     candidates = result.resolution.candidates if result.resolution else ()
     if candidates:
-        lines += ["", "Closest names (not confirmed):"]
+        lines += ["", esc(i18n.text("closest_names", lang))]
         for c in candidates:
             lines.append(f"• {esc(c.get('full_name_latin'))} — {esc(c.get('program'))}")
     return "\n".join(lines)
 
 
-def abstain_text(result) -> str:
-    lines = [esc(result.answer)]
+def abstain_text(result, lang="en") -> str:
+    lines = [esc(i18n.text("abstain", lang))]
     if result.weak_matches:
         lines.append("")
+        low = esc(i18n.text("low_confidence", lang))
         for p in result.weak_matches:
-            lines.append(f"• {esc(p.title)} ({p.year}) {LOW_CONFIDENCE}")
+            lines.append(f"• {esc(p.title)} ({p.year}) {low}")
     return "\n".join(lines)
 
 
@@ -254,15 +274,16 @@ def mode_keyboard(lang) -> InlineKeyboardMarkup:
 # ---------------------------------------------------------------- facet chips (T5.6)
 
 
-def facet_header(facets, counts) -> tuple[str, InlineKeyboardMarkup]:
+def facet_header(facets, counts, lang="en") -> tuple[str, InlineKeyboardMarkup]:
     """'2024 · 6 projects' plus chips like 'DSE 4', 'ITE 2', and 'Clear all'.
 
     The numbers come from SQLite GROUP BY counts, so they describe the whole
     corpus, not only the cards shown. A chip carries `fc:<encoded facets>`.
     """
     values = [str(v) for value in facets.values() for v in as_list(value)]
-    label = " · ".join(values) or "All projects"
-    text = f"<b>{esc(label)}</b> · {counts.get('total', 0)} projects"
+    label = " · ".join(values) or i18n.text("all_projects", lang)
+    total = i18n.text("n_projects", lang).format(count=counts.get("total", 0))
+    text = f"<b>{esc(label)}</b> · {esc(total)}"
 
     active = set(as_list(facets.get("program")))
     chips = []
@@ -278,7 +299,7 @@ def facet_header(facets, counts) -> tuple[str, InlineKeyboardMarkup]:
             chips.append(callback_button(f"{program} {count}", "fc:" + encode_facets(new)))
     rows = [chips]
     if facets:
-        rows.append([callback_button("Clear all", "fc:")])
+        rows.append([callback_button(i18n.text("clear_all", lang), "fc:")])
     return text, keyboard(rows)
 
 

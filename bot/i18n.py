@@ -5,8 +5,8 @@ The user picks a language with the /start buttons or /language, then a mode
 in context.chat_data["lang"] and ["mode"] (private chats only, so one chat = one user).
 Strings are HTML-ready: "<" and ">" in examples are already escaped.
 
-Only the first-contact messages are translated in this step (help, about, usage
-hints, language messages). Project cards and other replies follow later.
+Every bot message and button is translated. Project titles, passages, names,
+and Gemma's citations are not: they are quoted evidence from the documents.
 """
 
 from __future__ import annotations
@@ -113,6 +113,136 @@ TEXT = {
     "dse_sources": {
         "en": "Sources",
         "km": "ប្រភព",
+    },
+    # Senior Help replies. Project titles, passages, and names stay as written
+    # in the documents: they are evidence and are never translated.
+    "abstain": {
+        "en": (
+            "No indexed project covers this question. Try a topic keyword, "
+            "a senior's name, or a year filter."
+        ),
+        "km": (
+            "មិនមានគម្រោងណាមួយដែលឆ្លើយសំណួរនេះទេ។ សូមសាកល្បងពាក្យគន្លឹះប្រធានបទ "
+            "ឈ្មោះនិស្សិត ឬឆ្នាំ។"
+        ),
+    },
+    "low_confidence": {
+        "en": "(low confidence)",
+        "km": "(ភាពជឿជាក់ទាប)",
+    },
+    "not_found": {
+        "en": "No senior with that name in the indexed cohort.",
+        "km": "មិនមាននិស្សិតដែលមានឈ្មោះនោះនៅក្នុងបញ្ជីទេ។",
+    },
+    "project_not_found": {
+        "en": "No indexed project with that ID.",
+        "km": "មិនមានគម្រោងដែលមានលេខសម្គាល់នោះទេ។",
+    },
+    "closest_names": {
+        "en": "Closest names (not confirmed):",
+        "km": "ឈ្មោះដែលស្រដៀងបំផុត (មិនទាន់បញ្ជាក់)៖",
+    },
+    "which_senior": {
+        "en": "I found {count} seniors named {name}. Which one?",
+        "km": "ខ្ញុំរកឃើញនិស្សិត {count} នាក់ដែលមានឈ្មោះ {name}។ តើមួយណា?",
+    },
+    "no_topic_match": {
+        "en": "None of {name}'s indexed projects matched '{topic}'.",
+        "km": "គ្មានគម្រោងណាមួយរបស់ {name} ត្រូវនឹង '{topic}' ទេ។",
+    },
+    "matched": {
+        "en": "matched: {how}",
+        "km": "ត្រូវគ្នាតាម៖ {how}",
+    },
+    "matched_dense": {"en": "semantic", "km": "អត្ថន័យ"},
+    "matched_lexical": {"en": "keyword", "km": "ពាក្យគន្លឹះ"},
+    "matched_both": {"en": "semantic + keyword", "km": "អត្ថន័យ + ពាក្យគន្លឹះ"},
+    "supervisor": {
+        "en": "Supervisor {id}",
+        "km": "គ្រូណែនាំ {id}",
+    },
+    "cohort": {
+        "en": "Cohort {year}",
+        "km": "ជំនាន់ឆ្នាំ {year}",
+    },
+    "abstract": {"en": "Abstract", "km": "សេចក្តីសង្ខេប"},
+    "portfolio": {"en": "Portfolio", "km": "ប្រវត្តិរូប"},
+    "next": {"en": "Next ▶", "km": "បន្ទាប់ ▶"},
+    "send_message": {"en": "Send a message", "km": "ផ្ញើសារ"},
+    "metadata_only": {
+        "en": "Metadata only: no documents of this senior are indexed yet.",
+        "km": "មានតែព័ត៌មានទូទៅប៉ុណ្ណោះ៖ មិនទាន់មានឯកសាររបស់និស្សិតនេះនៅឡើយទេ។",
+    },
+    "projects_count": {
+        "en": "Projects ({count})",
+        "km": "គម្រោង ({count})",
+    },
+    "connect": {"en": "Connect: ", "km": "ទំនាក់ទំនង៖ "},
+    "consent_denied": {
+        "en": (
+            "This senior has not opted in to public contact. "
+            "Ask your department secretariat to forward a message."
+        ),
+        "km": (
+            "និស្សិតនេះមិនបានយល់ព្រមឱ្យទំនាក់ទំនងជាសាធារណៈទេ។ "
+            "សូមស្នើលេខាធិការដ្ឋានដេប៉ាតឺម៉ង់របស់អ្នកឱ្យបញ្ជូនសារ។"
+        ),
+    },
+    "all_projects": {"en": "All projects", "km": "គម្រោងទាំងអស់"},
+    "n_projects": {"en": "{count} projects", "km": "គម្រោង {count}"},
+    "clear_all": {"en": "Clear all", "km": "លុបតម្រងទាំងអស់"},
+    "rate_prompt": {
+        "en": "Was this helpful?",
+        "km": "តើចម្លើយនេះមានប្រយោជន៍ទេ?",
+    },
+    "rate_thanks": {
+        "en": "Thanks for the feedback.",
+        "km": "សូមអរគុណសម្រាប់មតិយោបល់។",
+    },
+    "expired": {
+        "en": "This button has expired. Please send your search again.",
+        "km": "ប៊ូតុងនេះផុតសុពលភាពហើយ។ សូមស្វែងរកម្តងទៀត។",
+    },
+    "relay_ask": {
+        "en": "Type your message for {name}. It is sent without your Telegram name or ID.",
+        "km": (
+            "សូមវាយសាររបស់អ្នកសម្រាប់ {name}។ "
+            "សារនេះត្រូវបានផ្ញើដោយមិនបង្ហាញឈ្មោះ ឬ ID Telegram របស់អ្នកទេ។"
+        ),
+    },
+    "relay_sent": {
+        "en": "Your message was delivered.",
+        "km": "សាររបស់អ្នកត្រូវបានផ្ញើរួចហើយ។",
+    },
+    "relay_queued": {
+        "en": "Your message is saved. The senior will see it the next time they open the bot.",
+        "km": "សាររបស់អ្នកត្រូវបានរក្សាទុក។ និស្សិតនោះនឹងឃើញវានៅពេលបើកបូតលើកក្រោយ។",
+    },
+    "relay_refused": {
+        "en": "Your message could not be sent (no consent, or too many messages this hour).",
+        "km": "មិនអាចផ្ញើសាររបស់អ្នកបានទេ (គ្មានការយល់ព្រម ឬផ្ញើសារច្រើនពេកក្នុងមួយម៉ោង)។",
+    },
+    "reply_ask": {
+        "en": "Type your reply. The student will not see your Telegram name or ID.",
+        "km": "សូមវាយចម្លើយរបស់អ្នក។ និស្សិតនោះនឹងមិនឃើញឈ្មោះ ឬ ID Telegram របស់អ្នកទេ។",
+    },
+    "reply_sent": {
+        "en": "Your reply was sent.",
+        "km": "ចម្លើយរបស់អ្នកត្រូវបានផ្ញើរួចហើយ។",
+    },
+    "reply_failed": {
+        "en": "The student is not reachable right now. Please try again later.",
+        "km": "មិនអាចទាក់ទងនិស្សិតនោះបាននៅពេលនេះទេ។ សូមព្យាយាមម្តងទៀតពេលក្រោយ។",
+    },
+    "error_hint": {
+        "en": (
+            "Sorry, something went wrong. Try a topic (khmer ocr), "
+            "/senior &lt;name&gt;, or /year 2024."
+        ),
+        "km": (
+            "សូមអភ័យទោស មានបញ្ហាកើតឡើង។ សូមសាកល្បងប្រធានបទ (khmer ocr) "
+            "/senior &lt;ឈ្មោះ&gt; ឬ /year 2024។"
+        ),
     },
 }
 
