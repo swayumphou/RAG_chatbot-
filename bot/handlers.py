@@ -26,15 +26,18 @@ from telegram.ext import CallbackQueryHandler, CommandHandler, MessageHandler, f
 
 from answer.consent import CONSENT_DENIED, can_relay
 from answer.service import answer, log_result
-from bot import relay, state
+from bot import i18n, relay, state
 from bot.format import (
     RATE_PROMPT,
     SEND_OPTIONS,
     abstain_text,
     abstract_card,
     candidate_keyboard,
+    dse_answer_text,
     esc,
     facet_header,
+    language_keyboard,
+    mode_keyboard,
     not_found_text,
     paginate,
     portfolio_page,
@@ -45,23 +48,12 @@ from bot.format import (
 
 logger = logging.getLogger(__name__)
 
-HELP = (
-    "<b>RUPP Senior Project Knowledge Base</b>\n"
-    "Search past senior projects and the seniors who built them.\n\n"
-    "/search &lt;topic&gt; — find projects (or just type a topic)\n"
-    "/senior &lt;name&gt; — open a senior's portfolio\n"
-    "/year &lt;yyyy&gt; — browse projects of one year\n"
-    "/about — what this bot is\n"
-    "/help — this message"
-)
-ABOUT = (
-    "This bot searches permission-cleared RUPP senior projects. Answers quote the "
-    "project documents with page citations. Contact details appear only when a "
-    "senior agreed to share them."
-)
-SEARCH_USAGE = "Usage: /search &lt;topic&gt;, for example /search khmer ocr"
-SENIOR_USAGE = "Usage: /senior &lt;name&gt;, for example /senior Sok Dara"
-YEAR_USAGE = "Usage: /year &lt;yyyy&gt;, for example /year 2024"
+# English versions (the default language); bot/i18n.py holds the Khmer ones.
+HELP = i18n.text("help", "en")
+ABOUT = i18n.text("about", "en")
+SEARCH_USAGE = i18n.text("search_usage", "en")
+SENIOR_USAGE = i18n.text("senior_usage", "en")
+YEAR_USAGE = i18n.text("year_usage", "en")
 EXPIRED = "This button has expired. Please send your search again."
 RELAY_ASK = "Type your message for {name}. It is sent without your Telegram name or ID."
 RELAY_SENT = "Your message was delivered."
@@ -84,6 +76,8 @@ def register(app):
         "search": on_search,
         "senior": on_senior,
         "year": on_year,
+        "language": on_language,
+        "mode": on_mode,
     }
     for name, callback in commands.items():
         app.add_handler(CommandHandler(name, callback, filters=PRIVATE_NEW))
@@ -103,6 +97,16 @@ async def say(context, chat_id, text, markup=None):
         await context.bot_data["throttle"].send(
             context.bot, chat_id, text=page, reply_markup=buttons, **SEND_OPTIONS
         )
+
+
+def lang(context) -> str:
+    """This chat's language (ADR-006): set by the /start buttons or /language."""
+    return context.chat_data.get("lang", i18n.DEFAULT)
+
+
+def mode(context) -> str:
+    """This chat's service (ADR-006): "senior" (Senior Help) or "dse" (DSE Course)."""
+    return context.chat_data.get("mode", i18n.DEFAULT_MODE)
 
 
 def sender(context):
@@ -163,7 +167,7 @@ async def ask(update, context, query="", repeat_key=None, **options):
         if repeat_key:
             recent.forget(chat_id, repeat_key)
         raise
-    if query:
+    if query and result.route != "DSE":  # the query log is for senior-project searches only
         log_query(update, context, result)
     return result
 
@@ -197,7 +201,9 @@ async def show(update, context, result):
     """Format one AnswerResult and send it."""
     chat_id = update.effective_chat.id
 
-    if result.mode == "portfolio":
+    if result.route == "DSE":  # DSE Course: no project cards, no rating (not in query_log)
+        await say(context, chat_id, dse_answer_text(result, lang(context)))
+    elif result.mode == "portfolio":
         await show_portfolio(context, chat_id, result.portfolio)
         if result.answer:  # "Sok Dara's OCR project" with no matching project
             await say(context, chat_id, esc(result.answer))
@@ -254,27 +260,39 @@ async def on_start(update, context):
     elif payload.startswith("proj_"):
         result = await ask(update, context, project_id=payload.removeprefix("proj_"))
         await show(update, context, result)
-    else:
-        await say(context, update.effective_chat.id, HELP)
+    else:  # plain /start: choose a language first (ADR-006)
+        await say(context, update.effective_chat.id, i18n.CHOOSE_LANGUAGE, language_keyboard())
+
+
+async def on_language(update, context):
+    """/language: show the ភាសាខ្មែរ / English buttons again."""
+    await say(context, update.effective_chat.id, i18n.CHOOSE_LANGUAGE, language_keyboard())
+
+
+async def on_mode(update, context):
+    """/mode: show the DSE Course / Senior Help buttons again."""
+    current = lang(context)
+    prompt = i18n.text("choose_mode", current)
+    await say(context, update.effective_chat.id, prompt, mode_keyboard(current))
 
 
 async def on_help(update, context):
-    await say(context, update.effective_chat.id, HELP)
+    await say(context, update.effective_chat.id, i18n.text("help", lang(context)))
 
 
 async def on_about(update, context):
-    await say(context, update.effective_chat.id, ABOUT)
+    await say(context, update.effective_chat.id, i18n.text("about", lang(context)))
 
 
 async def on_unknown_command(update, context):
-    await say(context, update.effective_chat.id, HELP)
+    await say(context, update.effective_chat.id, i18n.text("help", lang(context)))
 
 
 async def on_search(update, context):
     await remember_user(update, context)
     query = " ".join(context.args or [])
     if not query:
-        await say(context, update.effective_chat.id, SEARCH_USAGE)
+        await say(context, update.effective_chat.id, i18n.text("search_usage", lang(context)))
         return
     result = await ask(update, context, query, repeat_key=f"text:{query}")
     await show(update, context, result)
@@ -285,7 +303,7 @@ async def on_senior(update, context):
     await remember_user(update, context)
     name = " ".join(context.args or [])
     if not name:
-        await say(context, update.effective_chat.id, SENIOR_USAGE)
+        await say(context, update.effective_chat.id, i18n.text("senior_usage", lang(context)))
         return
     result = await ask(update, context, name, repeat_key=f"senior:{name}", intent="SENIOR_LOOKUP")
     await show(update, context, result)
@@ -296,7 +314,7 @@ async def on_year(update, context):
     await remember_user(update, context)
     year = context.args[0] if context.args else ""
     if not re.fullmatch(r"20\d\d", year):
-        await say(context, update.effective_chat.id, YEAR_USAGE)
+        await say(context, update.effective_chat.id, i18n.text("year_usage", lang(context)))
         return
     result = await ask(update, context, repeat_key=f"year:{year}", facets={"year": int(year)})
     await show(update, context, result)
@@ -311,6 +329,12 @@ async def on_text(update, context):
         return
     if "reply_to" in context.chat_data:
         await send_relay_reply(update, context, text)
+        return
+    if mode(context) == "dse":  # DSE Course (ADR-006): the same one answer() call
+        language = lang(context)
+        key = f"dse:{language}:{text}"
+        result = await ask(update, context, text, repeat_key=key, mode="dse", language=language)
+        await show(update, context, result)
         return
     result = await ask(update, context, text, repeat_key=f"text:{text}")
     await show(update, context, result)
@@ -329,7 +353,18 @@ async def on_callback(update, context):
     await remember_user(update, context)
     kind, _, value = (query.data or "").partition(":")
 
-    if kind == "ab":  # Abstract
+    if kind == "lang":  # language button: lang:km | lang:en (ADR-006); then choose a mode
+        if value in i18n.LANGUAGES:
+            context.chat_data["lang"] = value
+            confirmation = i18n.text("language_set", value)
+            prompt = i18n.text("choose_mode", value)
+            await say(context, chat.id, f"{confirmation}\n\n{prompt}", mode_keyboard(value))
+    elif kind == "mode":  # mode button: mode:dse | mode:senior (ADR-006); no service call
+        if value in i18n.MODES:
+            context.chat_data["mode"] = value
+            intro = "dse_intro" if value == "dse" else "help"
+            await say(context, chat.id, i18n.text(intro, lang(context)))
+    elif kind == "ab":  # Abstract
         record_click(context, project_id=value)
         await show(update, context, await ask(update, context, project_id=value))
     elif kind == "pf":  # Portfolio, or the next page of a portfolio: pf:<senior_id>[:<page>]

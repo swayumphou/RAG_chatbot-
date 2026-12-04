@@ -15,7 +15,17 @@ from config import ConfigError, load_config
 ROOT = Path(__file__).resolve().parents[2]
 TOKEN = "123456789:AAFakeTokenForTestsOnly_abcdefghijklmnop"
 SALT = "fixture-salt-value"
-V2_PACKAGES = ("ingestion", "store", "retrieval", "answer", "bot", "eval", "datasets", "scripts")
+V2_PACKAGES = (
+    "ingestion",
+    "store",
+    "retrieval",
+    "answer",
+    "bot",
+    "eval",
+    "datasets",
+    "scripts",
+    "curriculum",  # ADR-006 DSE Course
+)
 V2_FILES = ("cli.py", "config.py", "logging_config.py")
 
 
@@ -50,6 +60,7 @@ def test_defaults_match_the_spec():
     assert config.enable_llm is False
     assert config.abstain_threshold == 0.45
     assert config.kb_collection == "rupp_senior_projects_v1"
+    assert config.dse_collection == "rupp_dse_curriculum_v1"  # ADR-006
     assert config.telegram_bot_token is None and config.kb_salt is None
 
 
@@ -162,10 +173,18 @@ def test_no_web_imports():
 
 
 def test_no_legacy_imports():
-    banned = ("legacy", "curriculum", "src.")
+    banned = ("legacy", "src.")
+    # ADR-006: `curriculum` is the new V2 package (curriculum/), not the old
+    # legacy/dse-curriculum/src/curriculum.py. Only answer/service.py may import it.
+    assert (ROOT / "curriculum" / "__init__.py").is_file()
+    assert not (ROOT / "curriculum.py").exists()
+    allowed_curriculum_users = {ROOT / "answer" / "service.py"}
     for path in v2_python_files():
         for module in imported_modules(path):
             assert not module.startswith(banned), (path, module)
+            if module == "curriculum" or module.startswith("curriculum."):
+                inside = path.is_relative_to(ROOT / "curriculum")
+                assert inside or path in allowed_curriculum_users, (path, module)
         source = path.read_text(encoding="utf-8")
         for name in ("PROGRAM_NAMES", "REFUSED_PROGRAMS", "COURSE_LOOKUP", "CURRICULUM_LIST"):
             assert name not in source, (path, name)

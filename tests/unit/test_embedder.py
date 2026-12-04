@@ -36,12 +36,53 @@ def test_dense_is_1024_and_sparse_is_int_float_pairs():
 def test_same_settings_for_chunks_and_queries():
     model = FakeModel()
     embedder = Embedder(model=model)
-    embedder.encode(["a chunk"])
-    embedder.encode_query("a query")
+    embedder.encode(["a chunk", "A Capitalised Chunk"])
+    embedder.encode_query("A Query")
     for _, options in model.calls:
-        assert options["return_dense"] and options["return_sparse"]
+        assert options["return_sparse"]
         assert options["return_colbert_vecs"] is False
         assert options["max_length"] == 512
+    # Every text gets one dense+sparse call; extra calls are sparse-only.
+    assert sum(1 for _, options in model.calls if options["return_dense"]) == 2
+
+
+class CaseAwareModel:
+    """Token weights depend on the exact characters, like real bge-m3 tokens."""
+
+    def __init__(self):
+        self.calls = []
+
+    def encode(self, texts, **options):
+        self.calls.append((list(texts), options))
+        output = {"lexical_weights": [{str(sum(map(ord, t))): 1.0} for t in texts]}
+        if options["return_dense"]:
+            output["dense_vecs"] = [[float(len(t))] + [0.0] * (DENSE_DIM - 1) for t in texts]
+        return output
+
+
+def test_sparse_is_case_insensitive_and_dense_keeps_the_original_text():
+    model = CaseAwareModel()
+    embedder = Embedder(model=model)
+    dense_upper, sparse_upper = embedder.encode_query("Khmer OCR")
+    _, sparse_lower = embedder.encode_query("khmer ocr")
+    assert sparse_upper == sparse_lower  # a lowercase query matches a capitalised chunk
+    assert model.calls[0][0] == ["Khmer OCR"]  # dense comes from the original text
+    assert model.calls[1] == (["khmer ocr"], model.calls[1][1])
+    assert model.calls[1][1]["return_dense"] is False
+    assert dense_upper[0] == float(len("Khmer OCR"))
+
+
+def test_lowercase_and_khmer_text_is_encoded_once():
+    model = CaseAwareModel()
+    Embedder(model=model).encode(["khmer ocr", "ការសម្គាល់អក្សរខ្មែរ"])
+    assert len(model.calls) == 1  # nothing changes when lowercased: no extra call
+
+
+def test_mixed_batch_keeps_sparse_vectors_in_order():
+    model = CaseAwareModel()
+    _, sparse = Embedder(model=model).encode(["Alpha", "beta", "GAMMA"])
+    _, expected = Embedder(model=CaseAwareModel()).encode(["alpha", "beta", "gamma"])
+    assert sparse == expected
 
 
 def test_large_inputs_are_batched():

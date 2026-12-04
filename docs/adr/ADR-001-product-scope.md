@@ -1,6 +1,6 @@
 # ADR-001: Build RUPP-SPKB v2.0 instead of continuing the DSE curriculum assistant
 
-- **Status:** Proposed (waiting for supervisor / product-owner acceptance)
+- **Status:** Proposed (waiting for supervisor / product-owner acceptance). Partly superseded by [ADR-006](ADR-006-language-choice-and-two-modes.md): the DSE curriculum returns as a separate "DSE Course" mode with its own collection. Everything else here still holds.
 - **Date:** 2026-11-27
 - **Owners:** Group 1
 - **Related:** T0.1, T8.1, T8.2, T8.3; [`docs/REPO_VS_SPEC_COMPARISON.md`](../REPO_VS_SPEC_COMPARISON.md); [`implementation/tasks/README.md`](../../implementation/tasks/README.md)

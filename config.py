@@ -29,6 +29,8 @@ from urllib.parse import urlparse
 # --- Fixed contract values (implementation/spec/INTERFACES.md section 6) ----
 
 COLLECTION: Final = "rupp_senior_projects_v1"
+# DSE Course mode (ADR-006): its own collection, never mixed with senior projects.
+DSE_COLLECTION: Final = "rupp_dse_curriculum_v1"
 
 CHUNK_SIZE: Final = 700
 CHUNK_OVERLAP: Final = 100
@@ -96,6 +98,7 @@ class Config:
     enable_llm: bool = False
     abstain_threshold: float = ABSTAIN_THRESHOLD
     kb_collection: str = COLLECTION
+    dse_collection: str = DSE_COLLECTION
     log_level: str = "INFO"
 
     telegram_bot_token: str | None = field(default=None, repr=False)
@@ -127,6 +130,7 @@ class Config:
         _require_text("EMBED_MODEL", self.embed_model)
         _require_text("OLLAMA_MODEL", self.ollama_model)
         _require_text("KB_COLLECTION", self.kb_collection)
+        _require_text("DSE_COLLECTION", self.dse_collection)
         _require_text("LOG_LEVEL", self.log_level)
 
         normalized_level = self.log_level.strip().upper()
@@ -247,6 +251,7 @@ def load_config(
             values, "ABSTAIN_THRESHOLD", ABSTAIN_THRESHOLD, low=0.0, high=1.0
         ),
         kb_collection=_text_setting(values, "KB_COLLECTION", COLLECTION),
+        dse_collection=_text_setting(values, "DSE_COLLECTION", DSE_COLLECTION),
         log_level=_text_setting(values, "LOG_LEVEL", "INFO"),
         telegram_bot_token=_optional_secret(values, "TELEGRAM_BOT_TOKEN"),
         kb_salt=_optional_secret(values, "KB_SALT"),

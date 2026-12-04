@@ -15,7 +15,8 @@ pytest.importorskip("qdrant_client")
 pytest.importorskip("rapidfuzz")
 
 import answer.service as service  # noqa: E402
-from bot import handlers, main  # noqa: E402
+import curriculum.service as dse  # noqa: E402
+from bot import handlers, i18n, main  # noqa: E402
 from bot.sender import ChatThrottle, RecentReplies  # noqa: E402
 from ingestion.validate_manifest import validate_manifest  # noqa: E402
 from retrieval.hybrid import RetrievedProject  # noqa: E402
@@ -179,7 +180,16 @@ async def test_bootstrap_private_only_and_no_token_logging(tmp_path, capsys):
         for handler in app.handlers[0]:
             if isinstance(handler, CommandHandler):
                 commands |= set(handler.commands)
-        assert commands == {"start", "help", "about", "search", "senior", "year"}
+        assert commands == {
+            "start",
+            "help",
+            "about",
+            "search",
+            "senior",
+            "year",
+            "language",
+            "mode",
+        }
         assert main.on_error in app.error_handlers
 
         # Private, new messages only: groups and edited messages are ignored.
@@ -253,7 +263,8 @@ async def test_commands_and_plain_text_call_one_service(context, calls, db):
         context.args = args
         await command(update_for(), context)
     assert len(calls) == 4
-    assert texts(context).count(handlers.HELP) == 3  # /start, /help, unknown command
+    assert texts(context).count(handlers.HELP) == 2  # /help, unknown command
+    assert i18n.CHOOSE_LANGUAGE in texts(context)  # plain /start asks for a language (ADR-006)
     assert handlers.SENIOR_USAGE in texts(context) and handlers.YEAR_USAGE in texts(context)
 
     # The same text again within 30 s: answered from memory, no second search.
@@ -283,6 +294,135 @@ def test_handlers_contain_no_retrieval_logic():
             imported.add(node.module)
     for module in imported:
         assert not module.startswith(("retrieval", "ingestion", "qdrant_client", "store"))
+
+
+# ---------------------------------------------------------------- ADR-006 step 2: language
+
+
+async def test_start_shows_language_buttons(context, calls):
+    await handlers.on_start(update_for(), context)
+    message = context.bot.sent[-1]
+    assert message["text"] == i18n.CHOOSE_LANGUAGE
+    choices = [(b.text, b.callback_data) for b in buttons(message)]
+    assert choices == [("ភាសាខ្មែរ", "lang:km"), ("English", "lang:en")]
+    assert calls == []  # choosing a language never calls the answer service
+
+    # /language shows the same buttons again.
+    await handlers.on_language(update_for(), context)
+    assert [b.callback_data for b in buttons(context.bot.sent[-1])] == ["lang:km", "lang:en"]
+
+
+async def test_choosing_khmer_switches_the_bot_text(context, calls):
+    await handlers.on_callback(update_for(button="lang:km"), context)
+    assert context.chat_data["lang"] == "km"
+    reply = texts(context)[-1]
+    assert reply.startswith(i18n.text("language_set", "km"))
+    assert i18n.text("choose_mode", "km") in reply  # step 3: then choose a mode
+
+    # Later help, about, and usage hints come in Khmer.
+    await handlers.on_help(update_for(), context)
+    assert texts(context)[-1] == i18n.text("help", "km")
+    await handlers.on_about(update_for(), context)
+    assert texts(context)[-1] == i18n.text("about", "km")
+    context.args = []
+    await handlers.on_senior(update_for(), context)
+    assert texts(context)[-1] == i18n.text("senior_usage", "km")
+
+    # Switching back to English.
+    await handlers.on_callback(update_for(button="lang:en"), context)
+    assert context.chat_data["lang"] == "en"
+    await handlers.on_help(update_for(), context)
+    assert texts(context)[-1] == handlers.HELP
+    assert calls == []
+
+
+async def test_unknown_language_button_is_ignored(context, calls):
+    await handlers.on_callback(update_for(button="lang:fr"), context)
+    assert "lang" not in context.chat_data
+    assert context.bot.sent == []
+    assert calls == []
+
+
+# ---------------------------------------------------------------- ADR-006 step 3: mode
+
+
+async def test_language_button_shows_mode_buttons_in_that_language(context, calls):
+    await handlers.on_callback(update_for(button="lang:km"), context)
+    choices = [(b.text, b.callback_data) for b in buttons(context.bot.sent[-1])]
+    assert choices == [("វគ្គសិក្សា DSE", "mode:dse"), ("ជំនួយពីនិស្សិតជាន់មុន", "mode:senior")]
+
+    await handlers.on_callback(update_for(button="lang:en"), context)
+    choices = [(b.text, b.callback_data) for b in buttons(context.bot.sent[-1])]
+    assert choices == [("DSE Course", "mode:dse"), ("Senior Help", "mode:senior")]
+
+    # /mode shows the same buttons again.
+    await handlers.on_mode(update_for(), context)
+    assert texts(context)[-1] == i18n.text("choose_mode", "en")
+    assert [b.callback_data for b in buttons(context.bot.sent[-1])] == ["mode:dse", "mode:senior"]
+    assert calls == []  # choosing a mode never calls the answer service
+
+
+async def test_senior_help_mode_searches_as_before(context, calls):
+    context.chat_data["lang"] = "km"
+    await handlers.on_callback(update_for(button="mode:senior"), context)
+    assert context.chat_data["mode"] == "senior"
+    assert texts(context)[-1] == i18n.text("help", "km")
+
+    await handlers.on_text(update_for("khmer ocr"), context)
+    assert calls == [("khmer ocr", {})]  # one service call, as in V2.0
+
+
+def fake_dse_answer(monkeypatch, outcome):
+    """Replace the DSE search inside answer(); `outcome` is a DseAnswer."""
+    monkeypatch.setattr(service, "answer_dse", lambda *args, **kwargs: outcome)
+
+
+async def test_dse_mode_answers_from_the_curriculum(context, calls, db, monkeypatch):
+    title = "Grading scale of the Data Science and Engineering (DSE) bachelor degree"
+    source = dse.DseSource("passage:4", title, "passage", "85-100 = GPA 4.0 = A", 0.03, 0.8)
+    fake_dse_answer(monkeypatch, dse.DseAnswer("llm", f"A = 85-100. [Source: {title}]", [source]))
+    context.chat_data["lang"] = "km"
+    await handlers.on_callback(update_for(button="mode:dse"), context)
+    assert context.chat_data["mode"] == "dse"
+    assert texts(context)[-1] == i18n.text("dse_intro", "km")
+
+    # One answer() call, in DSE mode and the chosen language.
+    await handlers.on_text(update_for("what is an A grade"), context)
+    assert calls == [("what is an A grade", {"mode": "dse", "language": "km"})]
+    reply = texts(context)[-1]
+    assert reply.startswith(f"A = 85-100. [Source: {title}]")
+    assert f"<b>{i18n.text('dse_sources', 'km')}</b>" in reply
+    assert "Was this helpful?" not in texts(context)  # DSE answers are not rated
+    assert db.one("SELECT COUNT(*) AS n FROM query_log")["n"] == 0  # nor logged
+
+
+async def test_dse_mode_extractive_and_abstain_replies(context, calls, monkeypatch):
+    context.chat_data.update(lang="en", mode="dse")
+    source = dse.DseSource("program:dse", "DSE program overview", "program", "4 years.", 0.03, 0.8)
+    fake_dse_answer(monkeypatch, dse.DseAnswer("extractive", None, [source]))
+    await handlers.on_text(update_for("how long is the degree"), context)
+    reply = texts(context)[-1]
+    assert reply.startswith(i18n.text("dse_passages", "en"))
+    assert "<b>DSE program overview</b>" in reply and "[Source: DSE program overview]" in reply
+
+    fake_dse_answer(monkeypatch, dse.DseAnswer("abstain", dse.NO_ANSWER, []))
+    await handlers.on_text(update_for("rice prices"), context)
+    assert texts(context)[-1] == i18n.text("dse_no_answer", "en")
+    assert len(calls) == 2
+
+
+async def test_unknown_mode_button_is_ignored(context, calls):
+    await handlers.on_callback(update_for(button="mode:web"), context)
+    assert "mode" not in context.chat_data
+    assert context.bot.sent == []
+    assert calls == []
+
+
+def test_every_text_has_khmer_and_english():
+    for key, variants in i18n.TEXT.items():
+        assert set(variants) == set(i18n.LANGUAGES), key
+        assert all(value.strip() for value in variants.values()), key
+    assert i18n.text("help", "fr") == i18n.text("help", "en")  # unknown -> English
 
 
 # ---------------------------------------------------------------- T5.5

@@ -21,7 +21,10 @@ Every task must conform to this file. If a task needs a different name, field, o
 | `retrieval/entity.py` | Senior name resolution |
 | `retrieval/filters.py` | Qdrant facet filters and SQLite counts |
 | `retrieval/portfolio.py` | Portfolio assembly from SQLite |
-| `answer/service.py` | The single answer entry point |
+| `answer/service.py` | The single answer entry point (both modes; ADR-006) |
+| `curriculum/ingest.py` | DSE curriculum data → chunks → `rupp_dse_curriculum_v1` (ADR-006) |
+| `curriculum/service.py` | DSE Course retrieval, gate, `[Source: <title>]` citations, Gemma (ADR-006) |
+| `bot/i18n.py` | Khmer/English UI strings (ADR-006) |
 | `answer/prompts.py` | Gemma 4 system/user prompts and Ollama call |
 | `answer/validate.py` | Deterministic citation validator |
 | `answer/consent.py` | Consent-gated contact card / relay eligibility |
@@ -173,6 +176,14 @@ CREATE TABLE relay_message (
 ## 4. Qdrant collection contract
 
 Collection: `rupp_senior_projects_v1` (overridable with `KB_COLLECTION`).
+
+DSE Course collection (ADR-006): `rupp_dse_curriculum_v1` (overridable with
+`DSE_COLLECTION`). Same `dense` and `lexical` vector config as below. Payload:
+`source_id` (keyword), `title`, `kind` (keyword: `course` | `semester` |
+`program` | `passage` | `guide`), `text`. Built only by `curriculum/ingest.py`
+from `data/reference/dse-curriculum/rupp-dse-degree.json` and
+`documents/dse-admission-guide.md`. The rest of this section describes the
+senior-project collection.
 
 ```python
 vectors_config = {
@@ -438,6 +449,7 @@ def validate_citations(text: str, citations: list[Citation]) -> bool: ...
 | `AnswerResult.facets`, `AnswerResult.facet_counts` | `FACET_BROWSE` returns the active filters and the SQLite `GROUP BY` counts (T4.1, T5.6). |
 | `AnswerResult.query` | The raw query, needed by the LLM prompt and the query log. |
 | `answer(..., *, collection=None)` | Tests use a temporary Qdrant collection; the default is `KB_COLLECTION`. |
+| `answer(..., *, mode="senior", language="en")` | ADR-006: `mode="dse"` answers from `rupp_dse_curriculum_v1` via `curriculum/service.py` with `[Source: <title>]` citations; `language` (`"en"` or `"km"`) tells Gemma which language to write in. Defaults keep V2.0 behaviour. DSE result: `route`/`intent` = `"DSE"`, `mode` in `extractive` / `llm` / `extractive_fallback` / `abstain`, `answer`, and the added fields `sources` (list of `curriculum.service.DseSource`: `source_id`, `title`, `kind`, `text`, `score`, `dense_score`) and `language`; `citations`/`projects` stay empty. The gate is the best dense cosine of the retrieved DSE sources. DSE queries are not written to `query_log` and have no rating buttons (senior-project data only). |
 | `answer(..., *, intent=None, senior_id=None, project_id=None, facets=None)` | Bot entry points ([ADR-005](../../docs/adr/ADR-005-bot-service-entry-points.md)): `intent` skips the router (`/senior`, `/year`); `senior_id` opens a portfolio (`pick`, `Portfolio`, `senior_<id>`); `project_id` opens one project from SQLite (`Abstract`, `proj_<id>`); `facets` applies chips (`{}` = Clear all). Handlers still make exactly one `answer()` call. |
 | `AnswerResult.mode` also `"project"`, `route` also `"PROJECT"` | Result of `project_id=`: one `Citation` built from SQLite (manifest abstract, `page_number=0`, `matched_by="manifest"`). |
 | `PROJECT_NOT_FOUND = "No indexed project with that ID."` | `answer` text for an unknown `project_id` (T5.6). |
@@ -566,3 +578,5 @@ The LLM prompt must use `LLM_NO_ANSWER` exactly; the extractive renderer must us
 - No task may merge two seniors with the same name.
 - No task may filter facets in Python after retrieval; filters go into Qdrant.
 - No task may group by page or source; grouping is by `project_id`.
+- No task may put curriculum chunks in the senior-project collection, or project chunks in the DSE collection (ADR-006).
+- No task may import `legacy/`; DSE Course is re-implemented in `curriculum/` (ADR-006).

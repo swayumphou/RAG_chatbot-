@@ -6,7 +6,9 @@ Project instructions for Claude Code. Read this file before any task.
 
 **RUPP Senior Project Knowledge Base (RUPP-SPKB v2.0):** a Telegram bot that lets RUPP students search past senior projects by topic, look up a senior by name, open a portfolio, browse facets, and contact a senior only with consent.
 
-It is **not** the DSE curriculum chatbot. The old product is quarantined in `legacy/dse-curriculum/` and must never be imported.
+It is **not** the old DSE curriculum chatbot. The old product is quarantined in `legacy/dse-curriculum/` and must never be imported.
+
+Since [ADR-006](docs/adr/ADR-006-language-choice-and-two-modes.md) the bot has **two modes**, chosen after a Khmer/English language choice: **Senior Help** (everything above) and **DSE Course** (curriculum questions, re-implemented in `curriculum/`, with its own Qdrant collection `rupp_dse_curriculum_v1`).
 
 **Integration branch:** `refactored`.
 
@@ -43,7 +45,7 @@ The skill index is `.agents/skills/README.md`.
 
 - The V2.0 package skeleton exists. Most modules are **empty placeholders**; fill only the files named in the task card.
 - `legacy/dse-curriculum/` is the pulled DSE assistant. Reference only.
-- `data/reference/dse-curriculum/` is migrated DSE curriculum data: 51 course records, 5 documents, old curriculum golden set. It is **not** senior-project data and **must not** be indexed.
+- `data/reference/dse-curriculum/` is migrated DSE curriculum data: 51 course records, 5 documents, old curriculum golden set. It is **not** senior-project data. Since ADR-006 it is indexed **only** into the DSE collection `rupp_dse_curriculum_v1` by `curriculum/ingest.py`, **never** into the senior-project collection.
 - `data/projects.csv` and `data/seniors.csv` contain **headers only**. Do not invent rows to make a feature work.
 - `data/corpus/` is empty until permission-cleared senior-project documents arrive.
 - The task board is `implementation/tasks/README.md`; statuses are maintained there.
@@ -57,7 +59,7 @@ The skill index is `.agents/skills/README.md`.
 5. **Hybrid retrieval is dense + bge-m3 sparse, RRF, grouped by `project_id` before truncation.** Not page-level, not source-level.
 6. **Names resolve by alias → Qdrant full-text → rapidfuzz ≥ 88.** Never auto-merge an ambiguous name.
 7. **Extractive is the default.** Below the relevance gate, the LLM is never called.
-8. **Citations are `[Project: <title>, p.<n>]`.** The validator accepts only retrieved `(title, page)` pairs.
+8. **Citations are `[Project: <title>, p.<n>]`.** The validator accepts only retrieved `(title, page)` pairs. In DSE Course mode they are `[Source: <title>]`, validated against retrieved titles (ADR-006).
 9. **The bot is a thin adapter.** One `answer.service.answer()` call per interaction; no retrieval logic in handlers.
 10. **Telegram only.** No web app in V2.0.
 11. **Consent gates contact.** Contact data never enters Qdrant payloads, prompts, logs, or training pairs.
@@ -90,7 +92,7 @@ When a task is approved, the manager moves its card to `implementation/done/` an
 - [ ] `ruff check` and `black --check` pass if installed.
 - [ ] No secrets or real student data.
 - [ ] No `legacy/` import.
-- [ ] No reference data indexed.
+- [ ] Reference data indexed only into the DSE collection; senior-project and DSE data never mixed.
 - [ ] Card and index updated.
 - [ ] Report states what was not verified.
 
@@ -124,7 +126,7 @@ python cli.py --query "khmer ocr"
 - `data/projects.csv`: one row per project; `senior_ids` semicolon-separated; `year` is 20xx; `permission` must be `granted`.
 - `data/seniors.csv`: one row per senior; aliases semicolon-separated; consent flags are explicit.
 - `data/corpus/<project_id>/`: permission-cleared reports, slides, posters, notes. One folder per project.
-- `data/reference/`: migrated legacy data. Never indexed.
+- `data/reference/`: migrated legacy data. Only `data/reference/dse-curriculum/` is indexed, and only into the DSE collection (ADR-006).
 - `tests/fixtures/`: synthetic only.
 - If the data does not exist, leave the manifest header-only and report the gap. Do not fabricate.
 
@@ -144,6 +146,7 @@ This project is developed on Windows. If a command uses a Unix-only shell featur
 ## Where decisions live
 
 - Product/scope: `docs/adr/ADR-001-product-scope.md`
+- Language choice and two modes (DSE Course, Senior Help): `docs/adr/ADR-006-language-choice-and-two-modes.md`
 - Embedding runtime fallback: `docs/adr/ADR-002-embedding-runtime.md` if needed
 - Eval baseline/threshold: `docs/adr/ADR-003-eval-baseline.md` if the 90-query ruling changes
 - Shared interface changes: update `implementation/spec/INTERFACES.md` first, then the task cards.

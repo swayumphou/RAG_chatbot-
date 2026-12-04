@@ -2,7 +2,11 @@
 
 This folder is a **reference copy** of the data the junior found in the pulled
 `RAG_chatbot-` repository. It is **not** senior-project data and is **not**
-indexed by the V2.0 pipeline.
+indexed by the senior-project pipeline.
+
+Since [ADR-006](../../../docs/adr/ADR-006-language-choice-and-two-modes.md) it
+is the data for the bot's **DSE Course** mode, indexed by `curriculum/ingest.py`
+into its own collection `rupp_dse_curriculum_v1`.
 
 ## What is here
 
@@ -26,8 +30,12 @@ senior-project rows.
 
 ## Rules
 
-- Do not import this folder into Qdrant.
-- Do not cite it as a senior project.
+- Index it only into the DSE collection `rupp_dse_curriculum_v1`, never into
+  the senior-project collection.
+- Index only `rupp-dse-degree.json` and `documents/dse-admission-guide.md`
+  (the guide is labelled "project team guidance, not official RUPP"). The
+  other documents are not RUPP sources or duplicate the JSON (ADR-006).
+- Do not cite it as a senior project; DSE Course cites `[Source: <title>]`.
 - Do not treat the old curriculum golden set as a V2.0 evaluation baseline.
 - Keep the original copy under `legacy/dse-curriculum/` untouched.
 

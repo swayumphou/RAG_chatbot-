@@ -81,6 +81,11 @@ class Embedder:
         """Return (dense_vectors, sparse_pairs) for a list of texts.
 
         sparse_pairs[i] is (indices, values): token ids and their weights.
+
+        The sparse (keyword) vector is always built from lowercased text, because
+        bge-m3 tokens are case-sensitive: "Khmer OCR" and "khmer ocr" share no
+        token. The dense vector keeps the original text. Chunks and queries both
+        pass through here, so both sides are lowercased the same way.
         """
         texts = list(texts)
         if not texts:
@@ -89,24 +94,37 @@ class Embedder:
         dense, sparse = [], []
         for start in range(0, len(texts), self.batch_size):
             batch = texts[start : start + self.batch_size]
-            output = model.encode(
-                batch,
-                batch_size=self.batch_size,
-                max_length=MAX_LENGTH,
-                return_dense=True,
-                return_sparse=True,
-                return_colbert_vecs=False,
-            )
+            output = self._model_encode(model, batch, return_dense=True)
             for vector in output["dense_vecs"]:
                 vector = [float(x) for x in vector]
                 if len(vector) != DENSE_DIM:
                     raise RuntimeError(f"dense vector has {len(vector)} numbers, not {DENSE_DIM}")
                 dense.append(vector)
-            for weights in output["lexical_weights"]:
+
+            lexical = list(output["lexical_weights"])
+            # Re-encode only the texts that change when lowercased (sparse only).
+            changed = [i for i, text in enumerate(batch) if text.lower() != text]
+            if changed:
+                lowered = [batch[i].lower() for i in changed]
+                lower_output = self._model_encode(model, lowered, return_dense=False)
+                for i, weights in zip(changed, lower_output["lexical_weights"], strict=True):
+                    lexical[i] = weights
+
+            for weights in lexical:
                 indices = sorted(int(token) for token in weights)
                 values = [float(weights_value(weights, i)) for i in indices]
                 sparse.append((indices, values))
         return dense, sparse
+
+    def _model_encode(self, model, batch, return_dense):
+        return model.encode(
+            batch,
+            batch_size=self.batch_size,
+            max_length=MAX_LENGTH,
+            return_dense=return_dense,
+            return_sparse=True,
+            return_colbert_vecs=False,
+        )
 
     def encode_query(self, text):
         dense, sparse = self.encode([text])

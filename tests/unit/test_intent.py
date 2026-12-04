@@ -124,6 +124,23 @@ def test_known_khmer_name_is_senior_lookup(db):
     assert routed.name_span == "សុខ ដារា"
 
 
+def test_khmer_question_is_answer(db):
+    # "who built a Khmer OCR system?", "who made ...", "what is ...", "why ..."
+    for query in (
+        "តើនរណាបានបង្កើតប្រព័ន្ធ OCR ខ្មែរ?",
+        "នរណាបង្កើតប្រព័ន្ធកក់បន្ទប់",
+        "អ្នកណាធ្វើគម្រោងចាត់ថ្នាក់ព័ត៌មាន",
+        "អ្វីជាគម្រោង OCR ខ្មែរ",
+        "ហេតុអ្វីប្រើ Tesseract",
+    ):
+        assert route(query, db).intent == "ANSWER", query
+
+
+def test_khmer_topic_without_question_word_stays_topic_search(db):
+    # "Khmer character recognition": a topic, not a question.
+    assert route("ការសម្គាល់អក្សរខ្មែរ", db).intent == "TOPIC_SEARCH"
+
+
 def test_routed_query_keeps_raw_and_normalized(db):
     routed = route("  Khmer  OCR ", db)
     assert routed.raw == "  Khmer  OCR "

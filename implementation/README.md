@@ -242,6 +242,7 @@ The V2.0 documents disagree in a few places. These rulings are binding until a n
 | 13 | T1.5 says an empty corpus folder is an error; T1.2/T1.3/FR-07 need a metadata-only project | Missing folder = error; empty folder = warning (metadata-only). See [ADR-004](../docs/adr/ADR-004-metadata-only-projects.md) (Proposed). |
 | 14 | T1.1/T1.2 say to put fixture rows in `data/*.csv`; CLAUDE.md says `data/*.csv` stay header-only | CLAUDE.md wins: synthetic rows live only in `tests/fixtures/manifest/`; `data/*.csv` stay header-only until real permissioned data arrives. |
 | 15 | The bot needs portfolios/projects by ID, `/senior`, and facet chips, but `answer()` only takes text and handlers may not import retrieval | `answer()` gets keyword-only `intent`, `senior_id`, `project_id`, `facets`. See [ADR-005](../docs/adr/ADR-005-bot-service-entry-points.md) (Accepted). |
+| 16 | The product owner wants a Khmer/English choice and a DSE Course mode next to Senior Help; ADR-001 retired the curriculum assistant and row 11 calls curriculum text out of scope | Two modes after a language choice; DSE Course re-implemented in `curriculum/` with its own collection `rupp_dse_curriculum_v1`. See [ADR-006](../docs/adr/ADR-006-language-choice-and-two-modes.md) (Accepted by product owner; supervisor pending). |
 
 If a new conflict appears, write an ADR in `docs/adr/` and link it from this table. Do not silently pick a side.
 
@@ -344,6 +345,7 @@ Start from `docs/adr/ADR-TEMPLATE.md`; the folder rules are in `docs/adr/README.
 - Golden-set size/threshold: `docs/adr/ADR-003-eval-baseline.md` if the 90-query ruling is changed.
 - Metadata-only projects: `docs/adr/ADR-004-metadata-only-projects.md`.
 - Bot entry points into `answer()`: `docs/adr/ADR-005-bot-service-entry-points.md`.
+- Language choice and two modes (DSE Course, Senior Help): `docs/adr/ADR-006-language-choice-and-two-modes.md`.
 - Any new cross-task interface change: update `implementation/spec/INTERFACES.md` first, then the task cards.
 
 A decision that is not written down does not exist for the next engineer.

@@ -12,6 +12,7 @@ Dispatch (task T4.1):
   FACET_BROWSE              -> facet filter + hybrid search + SQLite facet counts
   TOPIC_SEARCH / ANSWER     -> hybrid search -> gate -> extractive (or Gemma for ANSWER)
   "Sok Dara's OCR project"  -> multi-intent: the senior's portfolio + the topic inside it
+  mode="dse"                -> DSE Course (ADR-006): curriculum/service.py, [Source: <title>]
 
 Modes of the result:
   extractive          real passages with [Project: title, p.N] citations (default)
@@ -36,6 +37,7 @@ from qdrant_client import models
 from answer.prompts import LLM_NO_ANSWER, LLMError, synthesize
 from answer.validate import validate_citations
 from config import ABSTAIN_THRESHOLD
+from curriculum.service import answer_dse
 from logging_config import counters, log_answer_validation
 from retrieval.entity import SeniorResolution, resolve_senior
 from retrieval.filters import build_facet_filter, facet_counts
@@ -54,6 +56,8 @@ NOT_FOUND = "No senior with that name in the indexed cohort."
 PROJECT_NOT_FOUND = "No indexed project with that ID."
 
 INTENTS = ("TOPIC_SEARCH", "SENIOR_LOOKUP", "PORTFOLIO", "FACET_BROWSE", "ANSWER")
+MODES = ("senior", "dse")  # ADR-006: Senior Help, DSE Course
+LANGUAGES = ("en", "km")
 
 
 @dataclass(frozen=True)
@@ -92,6 +96,10 @@ class AnswerResult:
     resolution: SeniorResolution | None = None  # candidates for ambiguous / not_found
     facets: dict = field(default_factory=dict)  # FACET_BROWSE: the active filters
     facet_counts: dict = field(default_factory=dict)  # FACET_BROWSE: SQLite GROUP BY counts
+    # ADR-006 DSE Course: route "DSE"; sources are curriculum/service.DseSource
+    # ([Source: <title>]), never senior projects. Empty in Senior Help.
+    sources: list = field(default_factory=list)
+    language: str = "en"
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -324,6 +332,18 @@ def multi_intent_path(result, name_query, topic_query, ctx: Context):
     return result
 
 
+def dse_path(result, ctx: Context, language):
+    """DSE Course (ADR-006): the curriculum collection only; no senior-project search."""
+    result.route = result.intent = "DSE"
+    found = answer_dse(
+        result.query, ctx.client, ctx.embedder, ctx.threshold, ctx.enable_llm, language
+    )
+    result.mode = found.mode
+    result.answer = found.answer
+    result.sources = found.sources
+    return result
+
+
 # ---------------------------------------------------------------- entry point
 
 
@@ -340,6 +360,8 @@ def answer(
     project_id=None,
     facets=None,
     collection=None,
+    mode="senior",
+    language="en",
 ) -> AnswerResult:
     """Answer one query. Raises RetrievalUnavailable when a search needs Qdrant and it is down.
 
@@ -349,9 +371,16 @@ def answer(
       project_id="dse..."     open that project (from SQLite)
       facets={...}            facet chips; {} means "Clear all"
     `collection` is only for tests that use a temporary Qdrant collection.
+
+    ADR-006: mode="dse" answers from the DSE curriculum collection instead;
+    language ("en" or "km") is the language Gemma writes a DSE answer in.
     """
     if intent is not None and intent not in INTENTS:
         raise ValueError(f"unknown intent: {intent}")
+    if mode not in MODES:
+        raise ValueError(f"unknown mode: {mode}")
+    if language not in LANGUAGES:
+        raise ValueError(f"unknown language: {language}")
     start = time.perf_counter()
     query = (query or "").strip()
     routed = route(query, db)
@@ -374,11 +403,14 @@ def answer(
         resolved_senior=None,
         latency_ms=0,
         query=query,
+        language=language,
     )
     ctx = Context(client, embedder, db, abstain_threshold, enable_llm, collection)
-    multi = decompose_multi_intent(query, db) if intent is None else None
+    multi = decompose_multi_intent(query, db) if intent is None and mode == "senior" else None
 
-    if senior_id is not None:
+    if mode == "dse":
+        dse_path(result, ctx, language)
+    elif senior_id is not None:
         senior_path(result, senior_id, ctx)
     elif project_id is not None:
         project_path(result, project_id, ctx)

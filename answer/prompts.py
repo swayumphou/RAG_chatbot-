@@ -55,9 +55,13 @@ def build_messages(query: str, citations) -> list[dict]:
     """System prompt + one user message with the passages and the question."""
     blocks = []
     for c in citations:
-        header = f"[Project: {c.title} | p.{c.page_number}]"
+        header = f"[Project: {c.title}, p.{c.page_number}]"
+        # Public author names (from SQLite) so "who built ..." can be answered.
+        # Never contact data (INTERFACES.md: contact fields never enter a prompt).
+        authors = f"Authors: {', '.join(c.authors)}\n" if c.authors else ""
         blocks.append(
-            f'<project title="{c.title}" page="{c.page_number}">\n{header}\n{c.snippet}\n</project>'
+            f'<project title="{c.title}" page="{c.page_number}">\n'
+            f"{header}\n{authors}{c.snippet}\n</project>"
         )
     context = "\n\n".join(blocks)
     user = f"<retrieved_projects>\n{context}\n</retrieved_projects>\n\nQuestion: {query}"
@@ -86,6 +90,9 @@ def synthesize(query, citations) -> str:
         "model": model,
         "messages": build_messages(query, citations),
         "stream": False,
+        # No hidden reasoning: thinking tokens count toward num_predict and can
+        # cut the answer off (LLMTruncated), and they make answers slower.
+        "think": False,
         "options": {"temperature": TEMPERATURE, "num_ctx": NUM_CTX, "num_predict": NUM_PREDICT},
     }
     start = time.perf_counter()

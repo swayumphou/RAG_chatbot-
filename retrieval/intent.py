@@ -27,6 +27,11 @@ PROGRAM_RE = re.compile(r"\b(DSE|ITE|TEE|BE|FTCE)\b", re.IGNORECASE)
 QUESTION_RE = re.compile(
     r"^(who|what|which|when|where|why|has anyone|is there|are there)\b", re.IGNORECASE
 )
+# Khmer question openers. Khmer has no spaces between words, so no \b here.
+#   តើ = question marker ("តើនរណា..." who, "តើមាន...ទេ" is there)
+#   នរណា / អ្នកណា = who, អ្វី = what, ហេតុអ្វី / ហេតុអី = why,
+#   ពេលណា = when, កន្លែងណា = where
+QUESTION_KM_RE = re.compile(r"^(តើ|នរណា|អ្នកណា|ហេតុអ្វី|ហេតុអី|អ្វី|ពេលណា|កន្លែងណា)")
 PORTFOLIO_RE = re.compile(r"\b(portfolio|projects? by|projects? of|works of)\b", re.IGNORECASE)
 
 # If a short query contains one of these words it is a topic, not a name.
@@ -205,8 +210,8 @@ def route(query: str, db) -> RoutedQuery:
         name = " ".join(w for w in rest if w not in NAME_FILLER)
         return make("PORTFOLIO", name_span=name or None)
 
-    # Rule 3
-    if QUESTION_RE.search(norm):
+    # Rule 3 (English or Khmer question word)
+    if QUESTION_RE.search(norm) or QUESTION_KM_RE.search(norm):
         return make("ANSWER", topic_span=norm)
 
     # Rule 4

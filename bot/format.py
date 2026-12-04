@@ -17,6 +17,8 @@ import logging
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
 
 from answer.consent import CONSENT_DENIED
+from bot import i18n
+from bot.i18n import LANGUAGE_NAMES, LANGUAGES
 from retrieval.filters import decode_facets, encode_facets  # plain text helpers, no search
 from store.db import as_list
 
@@ -218,6 +220,35 @@ def rating_keyboard(query_id) -> InlineKeyboardMarkup:
 
 def relay_reply_keyboard(relay_id) -> InlineKeyboardMarkup:
     return keyboard([[callback_button("Reply", f"rr:{relay_id}")]])
+
+
+def language_keyboard() -> InlineKeyboardMarkup:
+    """ភាសាខ្មែរ / English buttons (ADR-006): lang:km, lang:en."""
+    return keyboard([[callback_button(LANGUAGE_NAMES[code], f"lang:{code}") for code in LANGUAGES]])
+
+
+def dse_answer_text(result, lang) -> str:
+    """A DSE Course answer (ADR-006). The curriculum passages themselves are in English."""
+    if result.mode == "abstain":
+        return i18n.text("dse_no_answer", lang)
+    if result.mode == "llm":
+        cited = [s for s in result.sources if f"[Source: {s.title}]" in (result.answer or "")]
+        lines = [esc(result.answer), "", f"<b>{i18n.text('dse_sources', lang)}</b>"]
+        lines += [f"• {esc(s.title)}" for s in cited or result.sources]
+        return "\n".join(lines)
+    # extractive / extractive_fallback: the top passages, each with its citation
+    lines = [i18n.text("dse_passages", lang)]
+    for source in result.sources[:3]:
+        lines += ["", f"<b>{esc(source.title)}</b>", esc(source.text)]
+        lines.append(f"<i>[Source: {esc(source.title)}]</i>")
+    return "\n".join(lines)
+
+
+def mode_keyboard(lang) -> InlineKeyboardMarkup:
+    """DSE Course / Senior Help buttons in the chosen language (ADR-006): mode:dse, mode:senior."""
+    return keyboard(
+        [[callback_button(i18n.text(f"mode_{mode}", lang), f"mode:{mode}") for mode in i18n.MODES]]
+    )
 
 
 # ---------------------------------------------------------------- facet chips (T5.6)

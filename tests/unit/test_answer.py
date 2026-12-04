@@ -361,6 +361,7 @@ def test_llm_success_timeout_and_length(db, monkeypatch, caplog):
     assert payload["model"] == get_config().ollama_model
     assert payload["options"] == {"temperature": 0.0, "num_ctx": 8192, "num_predict": 600}
     assert payload["stream"] is False
+    assert payload["think"] is False  # thinking tokens would eat num_predict
     assert f"ollama model={get_config().ollama_model}" in caplog.text  # model tag logged
     assert "latency_ms=" in caplog.text
 
@@ -416,6 +417,31 @@ def test_prompt_contains_only_retrieved_projects(db):
     assert "Khmer Handwritten Text Recognition with Tesseract" in user["content"]
     assert "Campus Library Booking System" not in user["content"]  # not retrieved
     assert user["content"].endswith("Question: who built khmer ocr")
+
+
+def test_prompt_passage_headers_use_the_validated_citation_format(db):
+    """The model copies the passage header, so it must be a citation the validator accepts."""
+    from answer.prompts import build_messages
+    from answer.validate import validate_citations
+
+    citations = make_citations([project("dse2024-001", page=3), project("dse2024-004", page=0)], db)
+    _, user = build_messages("who built khmer ocr", citations)
+    for c in citations:
+        header = f"[Project: {c.title}, p.{c.page_number}]"
+        assert header in user["content"]
+        assert validate_citations(f"A copied claim {header}.", citations)
+    assert " | p." not in user["content"]
+
+
+def test_prompt_passages_carry_author_names(db):
+    """Each passage names its authors, so "who built ..." questions can be answered."""
+    from answer.prompts import build_messages
+
+    citations = make_citations([project("dse2024-001", page=3), project("dse2024-004", page=0)], db)
+    _, user = build_messages("who built khmer ocr", citations)
+    for c in citations:
+        assert c.authors, "fixture citation has no authors"
+        assert f"Authors: {', '.join(c.authors)}" in user["content"]
 
 
 # ---------------------------------------------------------------- T4.7
