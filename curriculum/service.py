@@ -50,7 +50,12 @@ Rules:
    {NO_ANSWER}
 4. Never invent a course, credit number, semester, grade, or requirement.
 5. If a passage says it is not an official RUPP document, say so.
-6. Keep the answer under 900 characters — it is delivered as a Telegram message."""
+6. ONLY if the question asks what "DSE" or "Data Science and Engineering" itself is:
+   first explain the meaning, then describe the DSE bachelor degree at RUPP.
+   If the question asks what any OTHER term is (for example machine learning or big
+   data), do NOT explain DSE or data science. Say in one sentence that the DSE sources
+   do not define that term, then state only what the passages say about that term.
+7. Keep the answer under 900 characters — it is delivered as a Telegram message."""
 
 
 class DseUnavailable(RuntimeError):
@@ -136,7 +141,7 @@ def build_messages(question, sources, language="en") -> list[dict]:
         f'<source title="{s.title}">\n[Source: {s.title}]\n{s.text}\n</source>' for s in sources
     )
     system = (
-        f"{SYSTEM_PROMPT}\n7. Write the answer in {LANGUAGES.get(language, 'English')}. "
+        f"{SYSTEM_PROMPT}\n8. Write the answer in {LANGUAGES.get(language, 'English')}. "
         "Keep titles and citations exactly as given, in English."
     )
     user = f"<dse_sources>\n{blocks}\n</dse_sources>\n\nQuestion: {question}"

@@ -20,26 +20,22 @@ CHOOSE_LANGUAGE = "សូមជ្រើសរើសភាសា / Please choose
 TEXT = {
     "help": {
         "en": (
-            "<b>RUPP Senior Project Knowledge Base</b>\n"
-            "Search past senior projects and the seniors who built them.\n\n"
-            "/search &lt;topic&gt; — find projects (or just type a topic)\n"
-            "/senior &lt;name&gt; — open a senior's portfolio\n"
-            "/year &lt;yyyy&gt; — browse projects of one year\n"
-            "/mode — switch service (DSE Course / Senior Help)\n"
-            "/language — change the language\n"
-            "/about — what this bot is\n"
-            "/help — this message"
+            "🧑‍🎓 <b>Senior Help</b>\n"
+            "Find past RUPP senior projects and the seniors who built them.\n\n"
+            "Type a topic, a senior's name, or a question.\n"
+            "👇 Or tap a question below.\n\n"
+            "/senior &lt;name&gt; — a senior's portfolio\n"
+            "/year &lt;yyyy&gt; — projects of one year\n"
+            "/mode — switch service · /language — change language"
         ),
         "km": (
-            "<b>មូលដ្ឋានចំណេះដឹងគម្រោងបញ្ចប់ការសិក្សា RUPP</b>\n"
-            "ស្វែងរកគម្រោងបញ្ចប់ការសិក្សាពីមុន និងនិស្សិតដែលបានធ្វើគម្រោងទាំងនោះ។\n\n"
-            "/search &lt;ប្រធានបទ&gt; — ស្វែងរកគម្រោង (ឬវាយប្រធានបទតែម្តង)\n"
-            "/senior &lt;ឈ្មោះ&gt; — បើកប្រវត្តិរូបរបស់និស្សិត\n"
-            "/year &lt;ឆ្នាំ&gt; — មើលគម្រោងតាមឆ្នាំ\n"
-            "/mode — ប្តូរសេវា (វគ្គសិក្សា DSE / ជំនួយពីនិស្សិតជាន់មុន)\n"
-            "/language — ប្តូរភាសា\n"
-            "/about — អំពីបូតនេះ\n"
-            "/help — សារនេះ"
+            "🧑‍🎓 <b>ជំនួយពីនិស្សិតជាន់មុន</b>\n"
+            "ស្វែងរកគម្រោងបញ្ចប់ការសិក្សារបស់ RUPP និងនិស្សិតដែលបានធ្វើគម្រោងទាំងនោះ។\n\n"
+            "វាយប្រធានបទ ឈ្មោះនិស្សិត ឬសំណួរ។\n"
+            "👇 ឬចុចលើសំណួរខាងក្រោម។\n\n"
+            "/senior &lt;ឈ្មោះ&gt; — ប្រវត្តិរូបរបស់និស្សិត\n"
+            "/year &lt;ឆ្នាំ&gt; — គម្រោងតាមឆ្នាំ\n"
+            "/mode — ប្តូរសេវា · /language — ប្តូរភាសា"
         ),
     },
     "about": {
@@ -85,13 +81,17 @@ TEXT = {
     },
     "dse_intro": {
         "en": (
-            "<b>DSE Course</b>\n"
-            "Ask about DSE courses, credits, semesters, grading, or admission.\n"
-            "/mode — switch service · /language — change the language"
+            "🎓 <b>DSE Course</b>\n"
+            "Data Science and Engineering bachelor degree, RUPP.\n\n"
+            "Ask about courses, credits, semesters, grading, or how to apply.\n"
+            "👇 Type your question, or tap one below.\n\n"
+            "/mode — switch service · /language — change language"
         ),
         "km": (
-            "<b>វគ្គសិក្សា DSE</b>\n"
-            "សួរអំពីមុខវិជ្ជា ក្រេឌីត ឆមាស ការដាក់ពិន្ទុ ឬការចុះឈ្មោះចូលរៀន DSE។\n"
+            "🎓 <b>វគ្គសិក្សា DSE</b>\n"
+            "ថ្នាក់បរិញ្ញាបត្រវិទ្យាសាស្ត្រទិន្នន័យ និងវិស្វកម្ម នៅ RUPP។\n\n"
+            "សួរអំពីមុខវិជ្ជា ក្រេឌីត ឆមាស ការដាក់ពិន្ទុ ឬរបៀបចុះឈ្មោះចូលរៀន។\n"
+            "👇 វាយសំណួររបស់អ្នក ឬចុចលើសំណួរខាងក្រោម។\n\n"
             "/mode — ប្តូរសេវា · /language — ប្តូរភាសា"
         ),
     },
@@ -248,6 +248,57 @@ TEXT = {
 
 MODES = ("dse", "senior")  # button order
 DEFAULT_MODE = "senior"  # V2.0 behaviour until a user picks a mode
+
+# Suggested questions: buttons under the message box. A tap sends the text as
+# if the user typed it (same path, one answer() call); users can still type
+# their own. DSE ones are answerable from the curriculum data; Senior Help
+# ones name topics only, never a real student.
+SUGGESTIONS = {
+    "dse": {
+        "en": (
+            "How many credits is Deep Learning?",
+            "What courses are in year 2 semester 1?",
+            "What score is an A grade?",
+            "How do I apply to DSE?",
+            "What jobs can DSE graduates do?",
+            "How many credits is the whole DSE degree?",
+        ),
+        "km": (
+            "តើមុខវិជ្ជា Deep Learning មានប៉ុន្មានក្រេឌីត?",
+            "តើឆ្នាំទី២ ឆមាសទី១ រៀនមុខវិជ្ជាអ្វីខ្លះ?",
+            "តើពិន្ទុ A ត្រូវការពិន្ទុប៉ុន្មាន?",
+            "តើធ្វើដូចម្តេចដើម្បីចុះឈ្មោះចូលរៀន DSE?",
+            # "(jobs)" helps retrieval: the job-prospects passage is English only.
+            "តើនិស្សិតបញ្ចប់ DSE អាចធ្វើការងារ (jobs) អ្វីខ្លះ?",
+            "តើថ្នាក់បរិញ្ញាបត្រ DSE មានក្រេឌីតសរុបប៉ុន្មាន?",
+        ),
+    },
+    "senior": {
+        "en": (
+            "khmer ocr",
+            "Who built a Khmer OCR system?",
+            "What projects use machine learning?",
+            "/year 2024",
+        ),
+        "km": (
+            "khmer ocr",
+            "តើនរណាបានបង្កើតប្រព័ន្ធ Khmer OCR?",
+            "តើមានគម្រោងអ្វីខ្លះដែលប្រើ machine learning?",
+            "/year 2024",
+        ),
+    },
+}
+# Shown inside the empty message box (Telegram allows at most 64 characters).
+SUGGEST_PLACEHOLDER = {
+    "en": "Tap a question or type your own…",
+    "km": "ចុចលើសំណួរ ឬវាយសំណួររបស់អ្នក…",
+}
+
+
+def suggestions(mode: str, lang: str | None) -> tuple[str, ...]:
+    """The suggested questions for a mode, in `lang` (English when unknown)."""
+    by_lang = SUGGESTIONS.get(mode, SUGGESTIONS[DEFAULT_MODE])
+    return by_lang.get(lang or DEFAULT) or by_lang[DEFAULT]
 
 
 def text(key: str, lang: str | None) -> str:

@@ -181,8 +181,9 @@ DSE Course collection (ADR-006): `rupp_dse_curriculum_v1` (overridable with
 `DSE_COLLECTION`). Same `dense` and `lexical` vector config as below. Payload:
 `source_id` (keyword), `title`, `kind` (keyword: `course` | `semester` |
 `program` | `passage` | `guide`), `text`. Built only by `curriculum/ingest.py`
-from `data/reference/dse-curriculum/rupp-dse-degree.json` and
-`documents/dse-admission-guide.md`. The rest of this section describes the
+from `data/reference/dse-curriculum/rupp-dse-degree.json`,
+`documents/dse-admission-guide.md`, and `documents/what-is-dse.md` (ADR-006
+amendment 2026-12-05). The rest of this section describes the
 senior-project collection.
 
 ```python

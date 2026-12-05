@@ -14,7 +14,13 @@ from __future__ import annotations
 import html
 import logging
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, LinkPreviewOptions
+from telegram import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    LinkPreviewOptions,
+    ReplyKeyboardMarkup,
+)
 
 from answer.service import NOT_FOUND, PROJECT_NOT_FOUND
 from bot import i18n
@@ -262,6 +268,18 @@ def dse_answer_text(result, lang) -> str:
         lines += ["", f"<b>{esc(source.title)}</b>", esc(source.text)]
         lines.append(f"<i>[Source: {esc(source.title)}]</i>")
     return "\n".join(lines)
+
+
+def suggestion_keyboard(mode, lang) -> ReplyKeyboardMarkup:
+    """Suggested questions under the message box (one per row). A tap sends the text."""
+    rows = [[KeyboardButton(question)] for question in i18n.suggestions(mode, lang)]
+    placeholder = i18n.SUGGEST_PLACEHOLDER.get(lang or i18n.DEFAULT, "")
+    return ReplyKeyboardMarkup(
+        rows,
+        resize_keyboard=True,  # small buttons, not half the screen
+        is_persistent=True,  # stays until the next mode choice replaces it
+        input_field_placeholder=placeholder[:64],
+    )
 
 
 def mode_keyboard(lang) -> InlineKeyboardMarkup:

@@ -75,7 +75,7 @@ def test_chunks_come_from_the_reference_data(chunks):
     assert kinds.count("semester") == 8  # 4 years x 2 semesters
     assert kinds.count("program") == 1
     assert kinds.count("passage") == 5
-    assert kinds.count("guide") == 1
+    assert kinds.count("guide") == 2  # admission guide + "what is DSE" explainer
     assert set(kinds) <= set(KINDS)
     assert all(c.text.strip() and c.title.strip() for c in chunks)
 
@@ -89,8 +89,12 @@ def test_source_ids_and_titles_are_unique(chunks):
 
 
 def test_guide_is_labelled_as_not_official(chunks):
-    guide = [c for c in chunks if c.kind == "guide"]
-    assert len(guide) == 1 and "not official RUPP" in guide[0].title
+    # Project team documents (admission guide, "what is DSE") say they are not official.
+    guides = [c for c in chunks if c.kind == "guide"]
+    assert len(guides) == 2
+    assert all("not official RUPP" in c.title for c in guides)
+    explainer = [c for c in guides if c.source_id == "guide:what-is-dse"][0]
+    assert "Data science is" in explainer.text and "not an official RUPP" in explainer.text
     titles = {c.title for c in chunks if c.kind == "passage"}
     assert "Grading scale of the Data Science and Engineering (DSE) bachelor degree" in titles
 

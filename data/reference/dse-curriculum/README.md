@@ -32,9 +32,11 @@ senior-project rows.
 
 - Index it only into the DSE collection `rupp_dse_curriculum_v1`, never into
   the senior-project collection.
-- Index only `rupp-dse-degree.json` and `documents/dse-admission-guide.md`
-  (the guide is labelled "project team guidance, not official RUPP"). The
-  other documents are not RUPP sources or duplicate the JSON (ADR-006).
+- Index only `rupp-dse-degree.json`, `documents/dse-admission-guide.md`
+  (labelled "project team guidance, not official RUPP"), and
+  `documents/what-is-dse.md` (a project team explanation of data science and
+  DSE, labelled "not official RUPP"). The other documents are not RUPP
+  sources or duplicate the JSON (ADR-006 and its 2026-12-05 amendment).
 - Do not cite it as a senior project; DSE Course cites `[Source: <title>]`.
 - Do not treat the old curriculum golden set as a V2.0 evaluation baseline.
 - Keep the original copy under `legacy/dse-curriculum/` untouched.

@@ -14,6 +14,8 @@ pytest.importorskip("telegram")
 pytest.importorskip("qdrant_client")
 pytest.importorskip("rapidfuzz")
 
+from telegram import ReplyKeyboardMarkup  # noqa: E402
+
 import answer.service as service  # noqa: E402
 import curriculum.service as dse  # noqa: E402
 from bot import handlers, i18n, main  # noqa: E402
@@ -512,3 +514,46 @@ async def test_deep_links_and_facet_chips(context, calls, db):
     await handlers.on_callback(update_for(button="fc:"), context)
     assert calls[-1] == ("", {"facets": {}})
     assert all(len(data.encode()) <= 64 for data in chips.values())
+
+
+# ---------------------------------------------------------------- suggested questions
+
+
+def reply_buttons(message):
+    """Texts of the suggested-question buttons under the message box."""
+    markup = message.get("reply_markup")
+    assert isinstance(markup, ReplyKeyboardMarkup), "no suggested-question keyboard"
+    return [button.text for row in markup.keyboard for button in row]
+
+
+async def test_choosing_a_mode_shows_suggested_questions(context, calls, monkeypatch):
+    context.chat_data["lang"] = "km"
+    await handlers.on_callback(update_for(button="mode:dse"), context)
+    intro = context.bot.sent[-1]
+    assert reply_buttons(intro) == list(i18n.suggestions("dse", "km"))
+    assert intro["reply_markup"].input_field_placeholder == i18n.SUGGEST_PLACEHOLDER["km"]
+    assert calls == []  # showing suggestions never calls the answer service
+
+    # A tap sends the question text like a typed message: one answer() call.
+    fake_dse_answer(monkeypatch, dse.DseAnswer("abstain", dse.NO_ANSWER, []))
+    question = i18n.suggestions("dse", "km")[0]
+    await handlers.on_text(update_for(question), context)
+    assert calls == [(question, {"mode": "dse", "language": "km"})]
+
+    # Senior Help replaces the keyboard with its own questions; so does /help.
+    await handlers.on_callback(update_for(button="mode:senior"), context)
+    assert reply_buttons(context.bot.sent[-1]) == list(i18n.suggestions("senior", "km"))
+    context.chat_data["lang"] = "en"
+    await handlers.on_help(update_for(), context)
+    assert reply_buttons(context.bot.sent[-1]) == list(i18n.suggestions("senior", "en"))
+
+
+def test_every_suggestion_list_has_khmer_and_english():
+    for mode in i18n.MODES:
+        by_lang = i18n.SUGGESTIONS[mode]
+        assert set(by_lang) == set(i18n.LANGUAGES), mode
+        assert len(by_lang["km"]) == len(by_lang["en"]) > 0, mode
+        assert all(q.strip() for q in by_lang["km"] + by_lang["en"]), mode
+    for placeholder in i18n.SUGGEST_PLACEHOLDER.values():
+        assert 0 < len(placeholder) <= 64  # Telegram's limit
+    assert i18n.suggestions("senior", "fr") == i18n.suggestions("senior", "en")

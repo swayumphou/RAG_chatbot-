@@ -2,9 +2,10 @@
 
     python -m curriculum.ingest            # rebuild rupp_dse_curriculum_v1
 
-Sources (ADR-006 "Sources indexed"), both in data/reference/dse-curriculum/:
+Sources (ADR-006 "Sources indexed"), all in data/reference/dse-curriculum/:
   rupp-dse-degree.json             courses, semesters, program, official passages
   documents/dse-admission-guide.md project team guidance, NOT an official RUPP document
+  documents/what-is-dse.md         project team explanation of data science / DSE, NOT official
 
 Chunks go ONLY into the DSE collection (config DSE_COLLECTION), never into the
 senior-project collection. Payload: source_id, title, kind, text (INTERFACES.md §4).
@@ -44,6 +45,8 @@ UPSERT_BATCH = 64
 TIMEOUT_SECONDS = 120  # creating a collection on a Windows bind mount can take > 5 s
 
 GUIDE_TITLE = "How to apply to DSE (project team guidance, not official RUPP)"
+EXPLAINER_FILE = Path("documents") / "what-is-dse.md"
+EXPLAINER_TITLE = "What is DSE (project team, not official RUPP)"  # short: cited often
 
 
 @dataclass(frozen=True)
@@ -156,10 +159,14 @@ def build_chunks(data_dir: Path = DATA_DIR) -> list[DseChunk]:
             )
         )
 
-    # Admission guide: written by the project team, not by RUPP; the title says so.
-    guide = (data_dir / GUIDE_FILE).read_text(encoding="utf-8")
-    guide = re.sub(r"^#+\s*", "", guide, flags=re.MULTILINE).strip()
-    chunks.append(DseChunk("guide:admission", GUIDE_TITLE, "guide", guide))
+    # Project team documents, not by RUPP; their titles say so.
+    for source_id, title, file in (
+        ("guide:admission", GUIDE_TITLE, GUIDE_FILE),
+        ("guide:what-is-dse", EXPLAINER_TITLE, EXPLAINER_FILE),
+    ):
+        text = (data_dir / file).read_text(encoding="utf-8")
+        text = re.sub(r"^#+\s*", "", text, flags=re.MULTILINE).strip()
+        chunks.append(DseChunk(source_id, title, "guide", text))
     return chunks
 
 

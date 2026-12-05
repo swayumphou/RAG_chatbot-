@@ -43,6 +43,7 @@ from bot.format import (
     project_card,
     rating_keyboard,
     read_chip,
+    suggestion_keyboard,
 )
 
 logger = logging.getLogger(__name__)
@@ -287,7 +288,10 @@ async def on_mode(update, context):
 
 
 async def on_help(update, context):
-    await say(context, update.effective_chat.id, i18n.text("help", lang(context)))
+    """/help, with the suggested questions of the current mode under the message box."""
+    language = lang(context)
+    keyboard = suggestion_keyboard(mode(context), language)
+    await say(context, update.effective_chat.id, i18n.text("help", language), keyboard)
 
 
 async def on_about(update, context):
@@ -379,7 +383,9 @@ async def on_callback(update, context):
         if value in i18n.MODES:
             context.chat_data["mode"] = value
             intro = "dse_intro" if value == "dse" else "help"
-            await say(context, chat.id, i18n.text(intro, lang(context)))
+            language = lang(context)
+            keyboard = suggestion_keyboard(value, language)  # tap to ask, or type your own
+            await say(context, chat.id, i18n.text(intro, language), keyboard)
     elif kind == "ab":  # Abstract
         record_click(context, project_id=value)
         await show(update, context, await ask(update, context, project_id=value))

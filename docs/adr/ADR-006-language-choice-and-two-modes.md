@@ -39,7 +39,7 @@ If accepted:
 - **Citations** in DSE Course: `[Source: <title>]`, validated against the retrieved titles. Senior Help keeps `[Project: <title>, p.<n>]`.
 - **Bot entry point:** `answer.service.answer()` gets keyword-only `mode` (`"senior"` default, or `"dse"`) and `language` (`"en"` default, or `"km"`). Handlers still make exactly one `answer()` call per interaction.
 - **Per-user state:** language and mode live in the bot's per-user state; `/start` asks for both, `/language` and `/mode` change them.
-- **Sources indexed:** `rupp-dse-degree.json` (courses, semesters, program, official passages) and `documents/dse-admission-guide.md` (labelled "project team guidance, not official RUPP"). Not indexed: the Springer blog PDF and `DSE_Research_Detailed.pdf` (not RUPP documents), the practice slide deck, and `RUPP_resource.pdf` (already contained in the JSON; its page 1 is a copy-paste error).
+- **Sources indexed:** `rupp-dse-degree.json` (courses, semesters, program, official passages), `documents/dse-admission-guide.md` (labelled "project team guidance, not official RUPP"), and `documents/what-is-dse.md` (labelled "project team, not official RUPP"; see the 2026-12-05 amendment). Not indexed: the Springer blog PDF and `DSE_Research_Detailed.pdf` (not RUPP documents), the practice slide deck, and `RUPP_resource.pdf` (already contained in the JSON; its page 1 is a copy-paste error).
 
 ## Options considered
 
@@ -68,6 +68,13 @@ If accepted:
 4. DSE curriculum ingester into its own collection.
 5. DSE Course answer path (retrieval, gate, citations, Gemma in the chosen language).
 6. DSE evaluation set and tests.
+
+## Amendment 2026-12-05: "What is DSE?" explainer
+
+- **Context:** students ask "What is DSE?" or "What is data science and engineering?". The official data only has RUPP's one-line program description; it never defines data science, and Gemma may not use outside knowledge (rule 7 / extractive-first).
+- **Decision (product owner, 2026-12-05):** add `documents/what-is-dse.md`, a short general explanation of data science, data engineering, and DSE written by the project team. It is indexed into `rupp_dse_curriculum_v1` as kind `guide`, `source_id` `guide:what-is-dse`, titled "What is DSE (project team, not official RUPP)", so answers cite it and say it is not official. The DSE prompt asks Gemma to explain the meaning first, then the RUPP degree from the official passages.
+- **Rejected:** letting Gemma define data science from its own knowledge (uncited, unverifiable); answering with RUPP's description only (does not explain the meaning).
+- **Consequence:** the DSE collection has 67 chunks (was 66). The explainer contains no RUPP facts beyond "DSE is a bachelor degree of the Data Science and Engineering Department"; all other RUPP facts still come from `rupp-dse-degree.json`.
 
 ## Approval
 
