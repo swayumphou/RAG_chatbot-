@@ -227,6 +227,17 @@ def test_token_comes_from_the_environment(monkeypatch):
         main.get_token(SimpleNamespace(telegram_bot_token=None))
 
 
+def test_gemma_warm_up_runs_in_the_background(monkeypatch):
+    import answer.prompts as prompts
+
+    calls = []
+    monkeypatch.setattr(prompts, "warm_up", lambda: calls.append("warm") or True)
+    thread = main.start_warm_up()
+    assert thread.daemon  # never keeps the process alive or blocks polling
+    thread.join(timeout=5)
+    assert calls == ["warm"]
+
+
 # ---------------------------------------------------------------- T5.2
 
 
@@ -395,6 +406,44 @@ def fake_dse_answer(monkeypatch, outcome):
     monkeypatch.setattr(service, "answer_dse", lambda *args, **kwargs: outcome)
 
 
+async def test_language_and_mode_survive_a_restart(context, db):
+    # The user picks Khmer and DSE Course.
+    await handlers.on_callback(update_for(button="lang:km"), context)
+    await handlers.on_callback(update_for(button="mode:dse"), context)
+
+    # Saved under the salted user hash only: no raw Telegram user or chat ID.
+    rows = db.rows("SELECT * FROM chat_pref")
+    assert len(rows) == 1
+    assert rows[0]["user_hash"] == handlers.relay.user_hash(42, "test-salt")
+    assert set(rows[0]) == {"user_hash", "lang", "mode", "updated_at"}
+    assert {"42", "4200", 42, 4200}.isdisjoint(rows[0].values())
+    assert (rows[0]["lang"], rows[0]["mode"]) == ("km", "dse")
+
+    # A restart: same database, empty in-memory chat state.
+    restarted = SimpleNamespace(bot=FakeBot(), bot_data=context.bot_data, chat_data={}, args=[])
+    await handlers.restore_choices(update_for("hello"), restarted)
+    assert handlers.lang(restarted) == "km" and handlers.mode(restarted) == "dse"
+
+    # A choice made after the restart is not overwritten by the saved one.
+    await handlers.on_callback(update_for(button="mode:senior"), restarted)
+    await handlers.restore_choices(update_for("hello"), restarted)
+    assert handlers.mode(restarted) == "senior"
+    assert db.get_chat_pref(handlers.relay.user_hash(42, "test-salt"))["mode"] == "senior"
+
+    # Group chats are never saved or restored.
+    group = SimpleNamespace(bot=FakeBot(), bot_data=context.bot_data, chat_data={}, args=[])
+    await handlers.restore_choices(update_for("hi", chat_type="group"), group)
+    assert group.chat_data == {}
+
+
+def test_restore_runs_before_every_handler():
+    from telegram.ext import TypeHandler
+
+    app = main.build_application(TOKEN, {"threshold": 0.45, "enable_llm": False})
+    first = app.handlers[-1]
+    assert any(isinstance(h, TypeHandler) and h.callback is handlers.restore_choices for h in first)
+
+
 async def test_dse_mode_answers_from_the_curriculum(context, calls, db, monkeypatch):
     title = "Grading scale of the Data Science and Engineering (DSE) bachelor degree"
     source = dse.DseSource("passage:4", title, "passage", "85-100 = GPA 4.0 = A", 0.03, 0.8)
@@ -407,9 +456,8 @@ async def test_dse_mode_answers_from_the_curriculum(context, calls, db, monkeypa
     # One answer() call, in DSE mode and the chosen language.
     await handlers.on_text(update_for("what is an A grade"), context)
     assert calls == [("what is an A grade", {"mode": "dse", "language": "km"})]
-    reply = texts(context)[-1]
-    assert reply.startswith(f"A = 85-100. [Source: {title}]")
-    assert f"<b>{i18n.text('dse_sources', 'km')}</b>" in reply
+    # Only the answer: no source list below it and no [Source: ...] tags in it.
+    assert texts(context)[-1] == "A = 85-100."
     assert "Was this helpful?" not in texts(context)  # DSE answers are not rated
     assert db.one("SELECT COUNT(*) AS n FROM query_log")["n"] == 0  # nor logged
 

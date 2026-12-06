@@ -110,10 +110,6 @@ TEXT = {
         "en": "Here is what the DSE sources say:",
         "km": "នេះជាអ្វីដែលប្រភព DSE បានបញ្ជាក់៖",
     },
-    "dse_sources": {
-        "en": "Sources",
-        "km": "ប្រភព",
-    },
     # Senior Help replies. Project titles, passages, and names stay as written
     # in the documents: they are evidence and are never translated.
     "abstain": {

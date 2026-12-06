@@ -589,3 +589,20 @@ class DB:
             (from_hash, since_iso),
         )
         return row["n"]
+
+    # ------------------------------------------------------------ chat choices (ADR-006)
+
+    def get_chat_pref(self, user_hash) -> dict | None:
+        """{'lang', 'mode'} saved for this hashed user, or None."""
+        return self.one("SELECT lang, mode FROM chat_pref WHERE user_hash = ?", (user_hash,))
+
+    def set_chat_pref(self, user_hash, lang=None, mode=None):
+        """Save the language and/or mode; a value left as None keeps the saved one."""
+        self.write(
+            "INSERT INTO chat_pref (user_hash, lang, mode, updated_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(user_hash) DO UPDATE SET "
+            "lang = COALESCE(excluded.lang, chat_pref.lang), "
+            "mode = COALESCE(excluded.mode, chat_pref.mode), "
+            "updated_at = excluded.updated_at",
+            (user_hash, lang, mode, utc_now()),
+        )

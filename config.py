@@ -63,6 +63,9 @@ DEFAULT_QDRANT_URL: Final = "http://localhost:6333"
 DEFAULT_OLLAMA_URL: Final = "http://127.0.0.1:11434"
 DEFAULT_EMBED_MODEL: Final = "BAAI/bge-m3"
 DEFAULT_OLLAMA_MODEL: Final = "gemma4:12b-it-qat"
+# How long Ollama keeps Gemma in GPU memory after a request (Ollama's own
+# default is 5m; reloading then costs 15-25 s). Ollama syntax: "60m", "2h", "-1".
+DEFAULT_OLLAMA_KEEP_ALIVE: Final = "60m"
 
 DEFAULT_ENV_FILE: Final = Path(__file__).resolve().with_name(".env")
 
@@ -95,6 +98,7 @@ class Config:
     ollama_url: str = DEFAULT_OLLAMA_URL
     embed_model: str = DEFAULT_EMBED_MODEL
     ollama_model: str = DEFAULT_OLLAMA_MODEL
+    ollama_keep_alive: str = DEFAULT_OLLAMA_KEEP_ALIVE
     enable_llm: bool = False
     abstain_threshold: float = ABSTAIN_THRESHOLD
     kb_collection: str = COLLECTION
@@ -129,6 +133,7 @@ class Config:
         _validate_url("OLLAMA_URL", self.ollama_url)
         _require_text("EMBED_MODEL", self.embed_model)
         _require_text("OLLAMA_MODEL", self.ollama_model)
+        _require_text("OLLAMA_KEEP_ALIVE", self.ollama_keep_alive)
         _require_text("KB_COLLECTION", self.kb_collection)
         _require_text("DSE_COLLECTION", self.dse_collection)
         _require_text("LOG_LEVEL", self.log_level)
@@ -246,6 +251,7 @@ def load_config(
         ollama_url=_text_setting(values, "OLLAMA_URL", DEFAULT_OLLAMA_URL),
         embed_model=_text_setting(values, "EMBED_MODEL", DEFAULT_EMBED_MODEL),
         ollama_model=_text_setting(values, "OLLAMA_MODEL", DEFAULT_OLLAMA_MODEL),
+        ollama_keep_alive=_text_setting(values, "OLLAMA_KEEP_ALIVE", DEFAULT_OLLAMA_KEEP_ALIVE),
         enable_llm=_bool_setting(values, "ENABLE_LLM", default=False),
         abstain_threshold=_float_setting(
             values, "ABSTAIN_THRESHOLD", ABSTAIN_THRESHOLD, low=0.0, high=1.0

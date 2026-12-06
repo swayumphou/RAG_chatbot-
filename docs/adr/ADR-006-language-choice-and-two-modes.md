@@ -76,6 +76,12 @@ If accepted:
 - **Rejected:** letting Gemma define data science from its own knowledge (uncited, unverifiable); answering with RUPP's description only (does not explain the meaning).
 - **Consequence:** the DSE collection has 67 chunks (was 66). The explainer contains no RUPP facts beyond "DSE is a bachelor degree of the Data Science and Engineering Department"; all other RUPP facts still come from `rupp-dse-degree.json`.
 
+## Amendment 2026-12-06: answer text without citation tags
+
+- **Context:** the product owner found Gemma answers hard to read with a `[Source: <title>]` or `[Project: <title>, p.<n>]` tag after every sentence and a "Sources" list below.
+- **Decision (product owner, 2026-12-06):** Gemma still must cite, and the answer service still validates every citation against the retrieved titles (rule 8 unchanged; an answer with a missing or invented citation is replaced by the extractive answer). Only the bot's display changes: `bot/format.py` `strip_citations()` removes the tags from the text the user sees, and the DSE "Sources" list is gone. In Senior Help the project cards still follow the answer. Extractive answers are unchanged (they show each passage with its title). A first version added a one-line "not an official RUPP document" note under answers that cite a project-team guide; the product owner removed it the same day (2026-12-06), so the guides' "not official RUPP" label now appears only in their titles (extractive answers) and wherever Gemma follows prompt rule 5.
+- **Consequence:** the user no longer sees which passage backs each sentence in a Gemma answer; the guarantee that it is backed by a retrieved passage is unchanged.
+
 ## Approval
 
 - [x] Product owner approval (2026-12-04)

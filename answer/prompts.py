@@ -99,6 +99,9 @@ def synthesize(query, citations, language="en") -> str:
         # No hidden reasoning: thinking tokens count toward num_predict and can
         # cut the answer off (LLMTruncated), and they make answers slower.
         "think": False,
+        # Keep Gemma in GPU memory between questions (Ollama's default 5m makes
+        # the next question wait 15-25 s while the model loads again).
+        "keep_alive": config.ollama_keep_alive,
         "options": {"temperature": TEMPERATURE, "num_ctx": NUM_CTX, "num_predict": NUM_PREDICT},
     }
     start = time.perf_counter()
@@ -112,3 +115,31 @@ def synthesize(query, citations, language="en") -> str:
     if not text:
         raise LLMError("Ollama returned an empty answer")
     return text
+
+
+def warm_up() -> bool:
+    """Load Gemma into GPU memory now, so the first user does not wait for it.
+
+    Ollama loads a model when it gets a request with no prompt. Called once by the
+    bot at startup when ENABLE_LLM=true. Any failure is logged and ignored: the
+    bot still works, and the first question loads the model instead.
+    """
+    config = get_config()
+    payload = {"model": config.ollama_model, "keep_alive": config.ollama_keep_alive}
+    start = time.perf_counter()
+    try:
+        response = httpx.post(
+            f"{config.ollama_url}/api/generate", json=payload, timeout=TIMEOUT_SECONDS
+        )
+        response.raise_for_status()
+    except httpx.HTTPError as error:
+        logger.warning("ollama warm-up failed (the first answer will be slower): %s", error)
+        return False
+    latency_ms = int((time.perf_counter() - start) * 1000)
+    logger.info(
+        "ollama warm-up model=%s keep_alive=%s latency_ms=%d",
+        config.ollama_model,
+        config.ollama_keep_alive,
+        latency_ms,
+    )
+    return True

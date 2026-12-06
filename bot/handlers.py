@@ -21,8 +21,15 @@ import asyncio
 import logging
 import re
 
+from telegram import Update
 from telegram.constants import ChatAction, ChatType
-from telegram.ext import CallbackQueryHandler, CommandHandler, MessageHandler, filters
+from telegram.ext import (
+    CallbackQueryHandler,
+    CommandHandler,
+    MessageHandler,
+    TypeHandler,
+    filters,
+)
 
 from answer.consent import can_relay
 from answer.service import answer, log_result
@@ -43,6 +50,7 @@ from bot.format import (
     project_card,
     rating_keyboard,
     read_chip,
+    strip_citations,
     suggestion_keyboard,
 )
 
@@ -79,6 +87,8 @@ def register(app):
         "language": on_language,
         "mode": on_mode,
     }
+    # Group -1 runs before every other handler: restore this chat's saved choices.
+    app.add_handler(TypeHandler(Update, restore_choices), group=-1)
     for name, callback in commands.items():
         app.add_handler(CommandHandler(name, callback, filters=PRIVATE_NEW))
     app.add_handler(MessageHandler(PRIVATE_NEW & filters.COMMAND, on_unknown_command))
@@ -107,6 +117,44 @@ def lang(context) -> str:
 def mode(context) -> str:
     """This chat's service (ADR-006): "senior" (Senior Help) or "dse" (DSE Course)."""
     return context.chat_data.get("mode", i18n.DEFAULT_MODE)
+
+
+def choice_owner(update, context) -> str | None:
+    """The salted hash under which a private chat's choices are saved, or None."""
+    chat, user = update.effective_chat, update.effective_user
+    data = context.bot_data
+    if chat is None or user is None or chat.type != ChatType.PRIVATE:
+        return None
+    if data.get("db") is None or not data.get("salt"):
+        return None
+    return relay.user_hash(user.id, data["salt"])
+
+
+async def restore_choices(update, context):
+    """After a restart, load this chat's saved language and mode once (ADR-006)."""
+    chat_data = context.chat_data
+    if chat_data is None or chat_data.get("choices_restored"):
+        return
+    owner = choice_owner(update, context)
+    if owner is None:
+        return
+    chat_data["choices_restored"] = True
+    saved = context.bot_data["db"].get_chat_pref(owner) or {}
+    if saved.get("lang") in i18n.LANGUAGES:
+        chat_data.setdefault("lang", saved["lang"])
+    if saved.get("mode") in i18n.MODES:
+        chat_data.setdefault("mode", saved["mode"])
+
+
+def save_choice(update, context, **choice):
+    """Remember lang= or mode= across restarts. Never fails the reply."""
+    owner = choice_owner(update, context)
+    if owner is None:
+        return
+    try:
+        context.bot_data["db"].set_chat_pref(owner, **choice)
+    except Exception as error:  # a full disk must not stop the bot answering
+        logger.warning("could not save the chat choice: %r", error)
 
 
 def sender(context):
@@ -227,8 +275,8 @@ async def show(update, context, result):
         if result.route == "FACET_BROWSE":
             text, markup = facet_header(result.facets, result.facet_counts, language)
             await say(context, chat_id, text, markup)
-        if result.mode == "llm":
-            await say(context, chat_id, esc(result.answer))
+        if result.mode == "llm":  # citations validated by the service; the cards follow
+            await say(context, chat_id, esc(strip_citations(result.answer)))
         if result.citations:
             key = state.put_pager(result.query_id, 0, result.citations)
             context.chat_data["pager"] = key
@@ -376,12 +424,14 @@ async def on_callback(update, context):
     if kind == "lang":  # language button: lang:km | lang:en (ADR-006); then choose a mode
         if value in i18n.LANGUAGES:
             context.chat_data["lang"] = value
+            save_choice(update, context, lang=value)
             confirmation = i18n.text("language_set", value)
             prompt = i18n.text("choose_mode", value)
             await say(context, chat.id, f"{confirmation}\n\n{prompt}", mode_keyboard(value))
     elif kind == "mode":  # mode button: mode:dse | mode:senior (ADR-006); no service call
         if value in i18n.MODES:
             context.chat_data["mode"] = value
+            save_choice(update, context, mode=value)
             intro = "dse_intro" if value == "dse" else "help"
             language = lang(context)
             keyboard = suggestion_keyboard(value, language)  # tap to ask, or type your own

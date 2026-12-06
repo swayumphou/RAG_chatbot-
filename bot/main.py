@@ -15,6 +15,7 @@ import argparse
 import getpass
 import logging
 import sys
+import threading
 
 from telegram.ext import ApplicationBuilder
 
@@ -78,6 +79,15 @@ def load_dependencies(config) -> dict:
         "recent": RecentReplies(config.dedupe_seconds),
         "chats": {},  # hashed user -> chat id, in memory only (for the relay)
     }
+
+
+def start_warm_up() -> threading.Thread:
+    """Load Gemma in the background while polling starts (never blocks or fails the bot)."""
+    from answer.prompts import warm_up
+
+    thread = threading.Thread(target=warm_up, name="ollama-warm-up", daemon=True)
+    thread.start()
+    return thread
 
 
 def check(config) -> int:
@@ -164,6 +174,8 @@ def main(argv=None) -> int:
         point_count=count_points(deps["client"]),
         enable_llm=config.enable_llm,
     )
+    if config.enable_llm:
+        start_warm_up()
     app = build_application(token, deps)
     app.run_polling(allowed_updates=["message", "callback_query"])  # no edited messages
     return 0

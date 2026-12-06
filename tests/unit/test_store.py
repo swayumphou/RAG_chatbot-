@@ -39,8 +39,20 @@ def test_schema_creates_all_tables(tmp_path):
         "document",
         "query_log",
         "relay_message",
+        "chat_pref",
     }
     assert expected <= tables
+
+
+def test_chat_pref_saves_language_and_mode_separately(tmp_path):
+    database = DB(tmp_path / "prefs.sqlite3")
+    assert database.get_chat_pref("hash-a") is None
+    database.set_chat_pref("hash-a", lang="km")
+    database.set_chat_pref("hash-a", mode="dse")  # keeps the saved language
+    assert database.get_chat_pref("hash-a") == {"lang": "km", "mode": "dse"}
+    database.set_chat_pref("hash-a", lang="en")
+    assert database.get_chat_pref("hash-a") == {"lang": "en", "mode": "dse"}
+    database.close()
 
 
 def test_upsert_senior_twice_does_not_duplicate(db):

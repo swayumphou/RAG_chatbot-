@@ -97,3 +97,12 @@ CREATE TABLE IF NOT EXISTS relay_message (
   status     TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+-- ADR-006: each chat's language and mode, so a bot restart keeps them.
+-- Keyed by the salted user hash (private chats only); never a raw Telegram ID.
+CREATE TABLE IF NOT EXISTS chat_pref (
+  user_hash  TEXT PRIMARY KEY,
+  lang       TEXT,
+  mode       TEXT,
+  updated_at TEXT NOT NULL
+);

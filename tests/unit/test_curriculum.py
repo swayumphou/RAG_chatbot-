@@ -186,6 +186,34 @@ def test_prompt_asks_for_the_chosen_language(chunks):
     assert f"[Source: {course.title}]" in khmer[1]["content"]
     english = dse.build_messages("question", [source], "en")
     assert "Write the answer in English" in english[0]["content"]
+    # Other terms (e.g. deep learning) are answered directly, without a disclaimer.
+    assert "do not start with a" in english[0]["content"]
+
+
+def test_gemma_request_keeps_the_model_loaded(chunks, monkeypatch):
+    from config import get_config
+
+    course = first_course(chunks)
+    source = dse.DseSource(course.source_id, course.title, course.kind, course.text, 0.1, 0.8)
+    sent = []
+
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"message": {"content": f"ok [Source: {course.title}]"}, "done_reason": "stop"}
+
+    def post(url, json, timeout):
+        sent.append((url, json))
+        return Reply()
+
+    monkeypatch.setattr(dse.httpx, "post", post)
+    assert dse.synthesize("question", [source]) == f"ok [Source: {course.title}]"
+    url, payload = sent[0]
+    assert url == get_config().ollama_url + "/api/chat"
+    assert payload["think"] is False
+    assert payload["keep_alive"] == get_config().ollama_keep_alive
 
 
 def test_a_khmer_question_is_answered_in_khmer(chunks, client, monkeypatch):

@@ -167,6 +167,15 @@ CREATE TABLE relay_message (
   status     TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+
+-- ADR-006: each private chat's language and mode, kept across bot restarts.
+-- user_hash = sha256(Telegram user ID + KB_SALT); never a raw Telegram ID.
+CREATE TABLE chat_pref (
+  user_hash  TEXT PRIMARY KEY,
+  lang       TEXT,             -- "en" | "km"
+  mode       TEXT,             -- "senior" | "dse"
+  updated_at TEXT NOT NULL
+);
 ```
 
 `tech_stack` and `keywords` are JSON arrays in SQLite. `created_at`/`updated_at` are ISO-8601 strings.

@@ -61,7 +61,13 @@ def test_defaults_match_the_spec():
     assert config.abstain_threshold == 0.45
     assert config.kb_collection == "rupp_senior_projects_v1"
     assert config.dse_collection == "rupp_dse_curriculum_v1"  # ADR-006
+    assert config.ollama_keep_alive == "60m"  # Gemma stays loaded between questions
     assert config.telegram_bot_token is None and config.kb_salt is None
+
+
+def test_ollama_keep_alive_can_be_changed():
+    assert load_config(environ={"OLLAMA_KEEP_ALIVE": "2h"}).ollama_keep_alive == "2h"
+    assert load_config(environ={"OLLAMA_KEEP_ALIVE": "-1"}).ollama_keep_alive == "-1"
 
 
 def test_missing_secrets_fail_loudly_without_values():
@@ -121,6 +127,7 @@ def test_env_example_is_complete_and_has_no_secrets():
         "OLLAMA_URL",
         "EMBED_MODEL",
         "OLLAMA_MODEL",
+        "OLLAMA_KEEP_ALIVE",
         "ENABLE_LLM",
         "ABSTAIN_THRESHOLD",
         "KB_COLLECTION",

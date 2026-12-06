@@ -52,9 +52,10 @@ Rules:
 5. If a passage says it is not an official RUPP document, say so.
 6. ONLY if the question asks what "DSE" or "Data Science and Engineering" itself is:
    first explain the meaning, then describe the DSE bachelor degree at RUPP.
-   If the question asks what any OTHER term is (for example machine learning or big
-   data), do NOT explain DSE or data science. Say in one sentence that the DSE sources
-   do not define that term, then state only what the passages say about that term.
+   If the question asks about any OTHER term (for example deep learning or big data),
+   do NOT explain DSE or data science. Answer directly with what the passages say about
+   that term. Do not say what the passages do not contain, and do not start with a
+   disclaimer such as "The DSE sources do not define ...".
 7. Keep the answer under 900 characters — it is delivered as a Telegram message."""
 
 
@@ -156,6 +157,7 @@ def synthesize(question, sources, language="en") -> str:
         "messages": build_messages(question, sources, language),
         "stream": False,
         "think": False,  # thinking tokens would eat num_predict and cut the answer off
+        "keep_alive": config.ollama_keep_alive,  # stay in GPU memory between questions
         "options": {"temperature": TEMPERATURE, "num_ctx": NUM_CTX, "num_predict": NUM_PREDICT},
     }
     start = time.perf_counter()

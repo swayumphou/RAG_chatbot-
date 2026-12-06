@@ -363,6 +363,7 @@ def test_llm_success_timeout_and_length(db, monkeypatch, caplog):
     assert payload["options"] == {"temperature": 0.0, "num_ctx": 8192, "num_predict": 600}
     assert payload["stream"] is False
     assert payload["think"] is False  # thinking tokens would eat num_predict
+    assert payload["keep_alive"] == get_config().ollama_keep_alive  # stays loaded
     assert f"ollama model={get_config().ollama_model}" in caplog.text  # model tag logged
     assert "latency_ms=" in caplog.text
 
@@ -397,6 +398,40 @@ def test_llm_success_timeout_and_length(db, monkeypatch, caplog):
     monkeypatch.setattr(prompts.httpx, "post", cut_off)
     with pytest.raises(prompts.LLMTruncated):
         prompts.synthesize("who built khmer ocr", citations)
+
+
+def test_warm_up_loads_the_model_and_never_raises(monkeypatch, caplog):
+    import httpx
+
+    import answer.prompts as prompts
+    from config import get_config
+
+    sent = []
+
+    def loaded(url, json, timeout):
+        sent.append((url, json))
+        return FakeResponse({"done": True})
+
+    # A request with no prompt makes Ollama load the model and keep it loaded.
+    monkeypatch.setattr(prompts.httpx, "post", loaded)
+    with caplog.at_level(logging.INFO, logger="answer.prompts"):
+        assert prompts.warm_up() is True
+    url, payload = sent[0]
+    assert url == get_config().ollama_url + "/api/generate"
+    assert payload == {
+        "model": get_config().ollama_model,
+        "keep_alive": get_config().ollama_keep_alive,
+    }
+    assert "ollama warm-up" in caplog.text
+
+    # Ollama not running -> a warning, never an exception (the bot still starts).
+    def refused(*args, **kwargs):
+        raise httpx.ConnectError("connection refused")
+
+    monkeypatch.setattr(prompts.httpx, "post", refused)
+    with caplog.at_level(logging.WARNING, logger="answer.prompts"):
+        assert prompts.warm_up() is False
+    assert "warm-up failed" in caplog.text
 
 
 def test_prompt_contains_only_retrieved_projects(db):

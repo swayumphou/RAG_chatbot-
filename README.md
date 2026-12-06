@@ -108,6 +108,7 @@ Buttons on a result: **Abstract**, **Portfolio**, **Repo** (when a repository ex
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama API |
 | `EMBED_MODEL` | `BAAI/bge-m3` | Dense + sparse encoder |
 | `OLLAMA_MODEL` | `gemma4:12b-it-qat` | Answer model (pinned) |
+| `OLLAMA_KEEP_ALIVE` | `60m` | How long Gemma stays loaded after a request; the bot also loads it at startup when `ENABLE_LLM=true` |
 | `ENABLE_LLM` | `false` | `false` = extractive answers; `true` = Gemma 4 |
 | `ABSTAIN_THRESHOLD` | `0.45` | Relevance gate; replace with the value chosen by the eval sweep |
 | `KB_COLLECTION` | `rupp_senior_projects_v1` | Qdrant collection |

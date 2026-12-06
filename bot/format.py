@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import html
 import logging
+import re
 
 from telegram import (
     InlineKeyboardButton,
@@ -55,6 +56,18 @@ CONTACT_LABELS = {
 def esc(text) -> str:
     """Escape text for Telegram HTML (< > & only; quotes are fine outside attributes)."""
     return html.escape(str(text if text is not None else ""), quote=False)
+
+
+CITATION_TAG = re.compile(r"[ \t]*\[(?:Source|Project):[^\]]*\]")
+
+
+def strip_citations(text) -> str:
+    """Gemma's answer without its [Source: ...] / [Project: ..., p.n] tags (display only).
+
+    The answer service validates the citations BEFORE this; an answer with a
+    missing or invented citation never reaches the user (ADR-006 amendment 2026-12-06).
+    """
+    return CITATION_TAG.sub("", str(text if text is not None else "")).strip()
 
 
 def callback_button(label, data):
@@ -258,10 +271,9 @@ def dse_answer_text(result, lang) -> str:
     if result.mode == "abstain":
         return i18n.text("dse_no_answer", lang)
     if result.mode == "llm":
-        cited = [s for s in result.sources if f"[Source: {s.title}]" in (result.answer or "")]
-        lines = [esc(result.answer), "", f"<b>{i18n.text('dse_sources', lang)}</b>"]
-        lines += [f"• {esc(s.title)}" for s in cited or result.sources]
-        return "\n".join(lines)
+        # Only the answer: its [Source: <title>] citations were validated by the
+        # service and are hidden here (ADR-006 amendment 2026-12-06).
+        return esc(strip_citations(result.answer))
     # extractive / extractive_fallback: the top passages, each with its citation
     lines = [i18n.text("dse_passages", lang)]
     for source in result.sources[:3]:

@@ -271,3 +271,30 @@ def test_khmer_card_translates_labels_but_not_the_evidence():
     assert "Abstract" not in labels(markup)
     # The button data does not change with the language.
     assert [b.callback_data for b in buttons(markup)][0] == "ab:dse2024-001"
+
+
+# ---------------------------------------------------------------- answer text (ADR-006)
+
+
+def test_citation_tags_are_hidden_from_the_answer_text():
+    from bot.format import strip_citations
+
+    title = "How to apply to DSE (project team guidance, not official RUPP)"
+    answer = f"1. Complete Grade 12 [Source: {title}].\n2. Get Bac II [Source: {title}]."
+    assert strip_citations(answer) == "1. Complete Grade 12.\n2. Get Bac II."
+    senior = "Sok Dara built it [Project: Khmer OCR, p.3]. It reads [Project: Khmer OCR, p.4]."
+    assert strip_citations(senior) == "Sok Dara built it. It reads."
+    assert strip_citations("ជា​វគ្គ​សិក្សា [Source: DSE course: X]។") == "ជា​វគ្គ​សិក្សា។"
+
+
+def test_dse_answer_shows_only_the_answer_text():
+    import curriculum.service as dse
+    from bot.format import dse_answer_text
+
+    guide = dse.DseSource("guide:admission", "How to apply", "guide", "Bac II ...", 0.03, 0.8)
+    course = dse.DseSource("course:dl", "DSE course: DL", "course", "3 credits", 0.03, 0.8)
+    with_guide = dse.DseAnswer("llm", "Get Bac II [Source: How to apply].", [guide, course])
+    official = dse.DseAnswer("llm", "3 credits [Source: DSE course: DL].", [guide, course])
+    for lang in ("en", "km"):
+        assert dse_answer_text(with_guide, lang) == "Get Bac II."  # no note, no tags
+        assert dse_answer_text(official, lang) == "3 credits."
