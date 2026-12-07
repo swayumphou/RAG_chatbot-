@@ -27,11 +27,26 @@ from logging_config import configure_logging, log_startup
 logger = logging.getLogger(__name__)
 
 ERROR_HINT = i18n.text("error_hint", "en")
+TELEGRAM_CONNECT_TIMEOUT = 15.0  # seconds
+TELEGRAM_READ_TIMEOUT = 20.0  # seconds
 
 
 def build_application(token, deps):
     """The bot application with every handler registered. `deps` go into bot_data."""
-    app = ApplicationBuilder().token(token).concurrent_updates(True).build()
+    app = (
+        ApplicationBuilder()
+        .token(token)
+        .concurrent_updates(True)
+        # A slow connection to Telegram (3-4 s replies are common on some
+        # networks) must not fail sends; the library default is only 5 s.
+        .connect_timeout(TELEGRAM_CONNECT_TIMEOUT)
+        .read_timeout(TELEGRAM_READ_TIMEOUT)
+        .write_timeout(TELEGRAM_READ_TIMEOUT)
+        .pool_timeout(TELEGRAM_CONNECT_TIMEOUT)
+        .get_updates_connect_timeout(TELEGRAM_CONNECT_TIMEOUT)
+        .get_updates_read_timeout(TELEGRAM_READ_TIMEOUT)
+        .build()
+    )
     app.bot_data.update(deps)
     handlers.register(app)
     app.add_error_handler(on_error)
@@ -177,7 +192,10 @@ def main(argv=None) -> int:
     if config.enable_llm:
         start_warm_up()
     app = build_application(token, deps)
-    app.run_polling(allowed_updates=["message", "callback_query"])  # no edited messages
+    app.run_polling(
+        allowed_updates=["message", "callback_query"],  # no edited messages
+        bootstrap_retries=-1,  # a slow or flaky network at startup: keep retrying, don't exit
+    )
     return 0
 
 

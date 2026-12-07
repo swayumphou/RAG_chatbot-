@@ -125,7 +125,13 @@ def warm_up() -> bool:
     bot still works, and the first question loads the model instead.
     """
     config = get_config()
-    payload = {"model": config.ollama_model, "keep_alive": config.ollama_keep_alive}
+    payload = {
+        "model": config.ollama_model,
+        "keep_alive": config.ollama_keep_alive,
+        # The SAME num_ctx as every answer: Ollama reloads the model (15-25 s)
+        # whenever num_ctx changes, so a warm-up with its default would be wasted.
+        "options": {"num_ctx": NUM_CTX},
+    }
     start = time.perf_counter()
     try:
         response = httpx.post(

@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("telegram")
 
-from telegram.error import NetworkError, RetryAfter  # noqa: E402
+from telegram.error import BadRequest, NetworkError, RetryAfter, TimedOut  # noqa: E402
 
 from bot.sender import ChatThrottle, RecentReplies  # noqa: E402
 
@@ -58,11 +58,24 @@ async def test_a_second_429_drops_and_logs(caplog):
     assert "message dropped" in caplog.text  # never silent
 
 
+async def test_a_timeout_is_retried_once(monkeypatch, caplog):
+    monkeypatch.setattr("bot.sender.NETWORK_RETRY_WAIT", 0)
+    bot = FakeBot(failures=[TimedOut()])  # a slow connection, then OK
+    assert await ChatThrottle(min_gap=0).send(bot, 1, text="hello") == "hello"
+    assert [text for _, text, _ in bot.sent] == ["hello"]
+
+    bot = FakeBot(failures=[NetworkError("offline"), TimedOut()])  # still failing: drop
+    with caplog.at_level(logging.WARNING, logger="bot.sender"):
+        assert await ChatThrottle(min_gap=0).send(bot, 1, text="hello") is None
+    assert bot.sent == [] and "message dropped" in caplog.text
+
+
 async def test_other_send_errors_are_dropped_and_logged(caplog):
-    bot = FakeBot(failures=[NetworkError("offline")])
+    bot = FakeBot(failures=[BadRequest("chat not found"), BadRequest("again")])
     with caplog.at_level(logging.WARNING, logger="bot.sender"):
         assert await ChatThrottle(min_gap=0).send(bot, 1, text="hello") is None
     assert "message dropped" in caplog.text
+    assert len(bot.failures) == 1  # not retried: retrying cannot fix a bad request
 
 
 def test_duplicate_query_within_30_seconds_is_not_answered_again():

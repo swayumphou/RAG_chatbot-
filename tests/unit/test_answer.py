@@ -421,6 +421,7 @@ def test_warm_up_loads_the_model_and_never_raises(monkeypatch, caplog):
     assert payload == {
         "model": get_config().ollama_model,
         "keep_alive": get_config().ollama_keep_alive,
+        "options": {"num_ctx": 8192},  # same as answers, or Ollama reloads the model
     }
     assert "ollama warm-up" in caplog.text
 

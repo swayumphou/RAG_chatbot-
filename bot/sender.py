@@ -7,6 +7,9 @@ in total. During a live demo many students write at once, so:
   and at most 25 per second in total. Other chats are never blocked.
 - A 429 "RetryAfter" error: wait as long as Telegram says, retry once,
   then log and drop the message. A dropped message is always logged.
+- A timeout or network error: wait 1 s and retry once (a slow connection
+  should not lose the answer). Rarely, a timed-out first try was in fact
+  delivered, so the user may then see the message twice.
 - RecentReplies remembers each chat's answers for 30 s, so the same query
   sent twice is answered from memory instead of searching again.
 """
@@ -19,7 +22,7 @@ import math
 import time
 from collections import defaultdict
 
-from telegram.error import RetryAfter, TelegramError
+from telegram.error import BadRequest, NetworkError, RetryAfter, TelegramError
 
 from config import DEDUPE_SECONDS, MIN_SEND_GAP
 from logging_config import counters
@@ -27,6 +30,7 @@ from logging_config import counters
 logger = logging.getLogger(__name__)
 
 GLOBAL_PER_SECOND = 25  # stay under Telegram's ~30 messages per second
+NETWORK_RETRY_WAIT = 1.0  # seconds before the one retry after a timeout or network error
 
 
 def seconds_of(value) -> float:
@@ -72,7 +76,12 @@ class ChatThrottle:
         except RetryAfter as error:
             counters.record_telegram_429()
             await asyncio.sleep(seconds_of(error.retry_after))  # wait as Telegram asks
-        except TelegramError as error:
+        except BadRequest as error:  # a NetworkError subclass, but retrying cannot fix it
+            return self.drop(error)
+        except NetworkError as error:  # includes TimedOut: a slow or flaky connection
+            logger.info("send failed, retrying once: %s", error)
+            await asyncio.sleep(NETWORK_RETRY_WAIT)
+        except TelegramError as error:  # e.g. BadRequest, Forbidden: retrying cannot help
             return self.drop(error)
         try:
             return await bot.send_message(chat_id=chat_id, **kwargs)  # the one retry
