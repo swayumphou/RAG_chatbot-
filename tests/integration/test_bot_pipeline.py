@@ -20,7 +20,7 @@ pytest.importorskip("qdrant_client")
 pytest.importorskip("rapidfuzz")
 
 import answer.service as service  # noqa: E402
-from bot import handlers, main  # noqa: E402
+from bot import handlers, i18n, main  # noqa: E402
 from bot.sender import ChatThrottle, RecentReplies  # noqa: E402
 from ingestion.validate_manifest import validate_manifest  # noqa: E402
 from retrieval.hybrid import RetrievedProject  # noqa: E402
@@ -190,8 +190,12 @@ async def test_the_whole_bot_contract(context, calls, db):
         assert len(calls) - before_calls == expected_calls, (text, button)
         return update, sent[before_sent:]
 
-    # 1. /start -> help
+    # 1. /start -> choose a language -> choose a mode -> help (ADR-006)
     _, out = await step(0, "/start")
+    assert out[0]["text"] == i18n.CHOOSE_LANGUAGE
+    _, out = await step(0, button=button_data(context, "English"))
+    assert i18n.text("choose_mode", "en") in out[0]["text"]
+    _, out = await step(0, button=button_data(context, "Senior Help"))
     assert out[0]["text"] == handlers.HELP
 
     # 2. a plain topic query -> a project card (+ rating buttons)
