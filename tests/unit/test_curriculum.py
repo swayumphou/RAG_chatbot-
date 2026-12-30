@@ -216,6 +216,15 @@ def test_gemma_request_keeps_the_model_loaded(chunks, monkeypatch):
     assert payload["keep_alive"] == get_config().ollama_keep_alive
 
 
+def test_khmer_credit_units_preserve_course_and_source(chunks):
+    course = first_course(chunks)
+    name = course.title.removeprefix("DSE course: ").rsplit(" (year ", 1)[0]
+    citation = f"[Source: {course.title}]"
+    draft = f"មុខវិជ្ជា {name} មាន 3 credits {citation}។"
+    assert dse.khmer_reply(draft, [course]) == draft.replace("3 credits", "3 ក្រេឌីត")
+    assert dse.khmer_reply(draft.replace("credits", "lecture hours"), [course]) is None
+
+
 def test_a_khmer_question_is_answered_in_khmer(chunks, client, monkeypatch):
     course = first_course(chunks)
     asked = []

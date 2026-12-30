@@ -295,13 +295,21 @@ def dse_answer_text(result, lang) -> str:
             return esc(result.answer)  # Includes validated English source titles.
         return esc(strip_citations(result.answer))
     # extractive / extractive_fallback: the top passages, each with its citation
+    if lang == "km":
+        passages = []
+        for source in result.sources[:3]:
+            facts = khmer_course_facts(source)
+            if facts:
+                passages.append(f"{facts}\n<i>[Source: {esc(source.title)}]</i>")
+        if passages:
+            return "\n\n".join(passages)
+        return "\n".join(
+            [i18n.text("dse_translation_unavailable", lang)]
+            + [f"<i>[Source: {esc(s.title)}]</i>" for s in result.sources[:3]]
+        )
     lines = [i18n.text("dse_passages", lang)]
     for source in result.sources[:3]:
-        if lang == "km":
-            facts = khmer_course_facts(source)
-            lines += ["", facts or i18n.text("dse_original", lang) + "\n" + esc(source.text)]
-        else:
-            lines += ["", f"<b>{esc(source.title)}</b>", esc(source.text)]
+        lines += ["", f"<b>{esc(source.title)}</b>", esc(source.text)]
         lines.append(f"<i>[Source: {esc(source.title)}]</i>")
     return "\n".join(lines)
 

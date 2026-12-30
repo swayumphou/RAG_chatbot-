@@ -148,7 +148,8 @@ def build_messages(question, sources, language="en") -> list[dict]:
     if language == "km":
         system += (
             " Explain the facts in Khmer even if the question and passages are in English. "
-            "Copy course names verbatim in English. Keep the literal [Source: <title>] format."
+            "Only exact course names and [Source: <title>] citations may contain English. "
+            "Use ក្រេឌីត for credits, ឆមាស for semester, ឆ្នាំ for year and ម៉ោង for hours."
         )
     user = f"<dse_sources>\n{blocks}\n</dse_sources>\n\nQuestion: {question}"
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
@@ -194,6 +195,26 @@ def citations_valid(text, sources) -> bool:
     return bool(cited) and all(title in allowed for title in cited)
 
 
+def khmer_reply(draft, sources) -> str | None:
+    """Localize credit units without changing retrieved names or citation text."""
+    names = set()
+    for source in sources:
+        if source.kind == "course":
+            names.add(source.title.removeprefix("DSE course: ").rsplit(" (year ", 1)[0])
+        elif source.kind == "semester":
+            names.update(re.findall(r"^- (.+): [\d.]+ credits,", source.text, re.MULTILINE))
+    # Match entire titles first, including names that share a prefix.
+    protected = [r"\[Source:[^\]]+\]"]
+    protected.extend(re.escape(name) for name in sorted(names, key=len, reverse=True) if name)
+    parts = re.split("(" + "|".join(protected) + ")", draft)
+    for i in range(0, len(parts), 2):
+        parts[i] = re.sub(r"(?<![a-z])credits?(?![a-z])", "ក្រេឌីត", parts[i], flags=re.I)
+    prose = " ".join(parts[::2])
+    if re.search(r"[A-Za-z]", prose) or not re.search(r"[ក-អ]", prose):
+        return None
+    return "".join(parts)
+
+
 # ---------------------------------------------------------------- entry point
 
 
@@ -224,14 +245,16 @@ def answer_dse(
         return result
     if draft.startswith(NO_ANSWER):
         return DseAnswer("abstain", NO_ANSWER, [], top)
-    if language == "km" and not re.search(r"[ក-អ]", CITE_RE.sub("", draft)):
-        logger.warning("dse llm fallback: Khmer explanation missing")
+    if not citations_valid(draft, sources):
+        logger.warning("dse llm fallback: missing or invented citation")
         result.mode = "extractive_fallback"
         return result
-    if citations_valid(draft, sources):
-        result.mode = "llm"
-        result.answer = draft
-        return result
-    logger.warning("dse llm fallback: missing or invented citation")
-    result.mode = "extractive_fallback"
+    if language == "km":
+        draft = khmer_reply(draft, sources)
+        if not draft:
+            logger.warning("dse llm fallback: Khmer explanation missing or mixed language")
+            result.mode = "extractive_fallback"
+            return result
+    result.mode = "llm"
+    result.answer = draft
     return result

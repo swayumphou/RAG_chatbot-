@@ -87,7 +87,8 @@ If accepted:
 For Khmer DSE Course chats, show the English source citation alongside the
 Khmer explanation. Keep course names in English. When generation is disabled,
 fails validation or returns English prose, render recognized course facts in
-Khmer from the retrieved evidence. Label any untranslated excerpt in Khmer.
+Khmer from the retrieved evidence. Use Khmer for credit units. If no Khmer
+rendering is available, show a Khmer notice and the English source citations.
 This supersedes the citation-hiding rule for Khmer DSE replies only.
 
 ## Approval

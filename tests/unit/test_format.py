@@ -299,6 +299,18 @@ def test_english_dse_answer_shows_only_the_answer_text():
     assert dse_answer_text(official, "en") == "3 credits."
 
 
+def test_khmer_fallback_keeps_only_citation_for_untranslated_guide():
+    from bot.format import dse_answer_text, esc
+    from curriculum.ingest import build_chunks
+    from curriculum.service import DseAnswer
+
+    guide = next(c for c in build_chunks() if c.kind == "guide")
+    reply = dse_answer_text(DseAnswer("extractive_fallback", None, [guide]), "km")
+    assert guide.text not in reply
+    assert f"[Source: {esc(guide.title)}]" in reply
+    assert "ភាសាខ្មែរ" in reply
+
+
 @pytest.mark.parametrize("mode", ["extractive", "extractive_fallback"])
 def test_khmer_course_reply_keeps_english_name_and_citation(mode):
     from bot.format import dse_answer_text, esc

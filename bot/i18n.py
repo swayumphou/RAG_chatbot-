@@ -102,17 +102,17 @@ TEXT = {
             "semester, grading, or admission."
         ),
         "km": (
-            "មិនមានប្រភព DSE ណាមួយឆ្លើយសំណួរនេះទេ។ សូមសាកល្បងឈ្មោះមុខវិជ្ជា "
+            "មិនមានប្រភពណាមួយឆ្លើយសំណួរនេះទេ។ សូមសាកល្បងឈ្មោះមុខវិជ្ជា "
             "ឆ្នាំ និងឆមាស ការដាក់ពិន្ទុ ឬការចុះឈ្មោះចូលរៀន។"
         ),
     },
-    "dse_original": {
-        "en": "Original English excerpt:",
-        "km": "មិនអាចផ្តល់ចម្លើយជាភាសាខ្មែរដែលបានផ្ទៀងផ្ទាត់បានទេ។ ខាងក្រោមនេះជាអត្ថបទដើមជាភាសាអង់គ្លេស៖",
+    "dse_translation_unavailable": {
+        "en": "A verified Khmer explanation is unavailable. Please see the sources below.",
+        "km": "មិនអាចផ្តល់ចម្លើយជាភាសាខ្មែរដែលបានផ្ទៀងផ្ទាត់បានទេ។ សូមមើលប្រភពខាងក្រោម។",
     },
     "dse_passages": {
         "en": "Here is what the DSE sources say:",
-        "km": "នេះជាអ្វីដែលប្រភព DSE បានបញ្ជាក់៖",
+        "km": "នេះជាអ្វីដែលប្រភពបានបញ្ជាក់៖",
     },
     # Senior Help replies. Project titles, passages, and names stay as written
     # in the documents: they are evidence and are never translated.
