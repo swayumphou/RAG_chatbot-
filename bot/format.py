@@ -266,18 +266,42 @@ def language_keyboard() -> InlineKeyboardMarkup:
     return keyboard([[callback_button(LANGUAGE_NAMES[code], f"lang:{code}") for code in LANGUAGES]])
 
 
+def khmer_course_facts(source) -> str | None:
+    """Render only facts present in the course format from curriculum.ingest."""
+    if source.kind != "course":
+        return None
+    match = re.fullmatch(
+        r"(.+) is a course in the .+ \(DSE\) bachelor degree at RUPP, "
+        r"taught in year (\d+), semester (\d+)\. It is worth ([\d.]+) credits, "
+        r"with hours \(\d+-\d+\) = (\d+) lecture \+ (\d+) practice hours\.",
+        source.text,
+    )
+    if not match:
+        return None
+    name, year, semester, credits, lecture, practice = match.groups()
+    return (
+        f"មុខវិជ្ជា <b>{esc(name)}</b> មាន {credits} ក្រេឌីត។ "
+        f"មុខវិជ្ជានេះបង្រៀននៅឆ្នាំទី {year} ឆមាសទី {semester}។\n"
+        f"ទ្រឹស្តី៖ {lecture} ម៉ោង។ អនុវត្ត៖ {practice} ម៉ោង។"
+    )
+
+
 def dse_answer_text(result, lang) -> str:
     """A DSE Course answer (ADR-006). The curriculum passages themselves are in English."""
     if result.mode == "abstain":
         return i18n.text("dse_no_answer", lang)
     if result.mode == "llm":
-        # Only the answer: its [Source: <title>] citations were validated by the
-        # service and are hidden here (ADR-006 amendment 2026-12-06).
+        if lang == "km":
+            return esc(result.answer)  # Includes validated English source titles.
         return esc(strip_citations(result.answer))
     # extractive / extractive_fallback: the top passages, each with its citation
     lines = [i18n.text("dse_passages", lang)]
     for source in result.sources[:3]:
-        lines += ["", f"<b>{esc(source.title)}</b>", esc(source.text)]
+        if lang == "km":
+            facts = khmer_course_facts(source)
+            lines += ["", facts or i18n.text("dse_original", lang) + "\n" + esc(source.text)]
+        else:
+            lines += ["", f"<b>{esc(source.title)}</b>", esc(source.text)]
         lines.append(f"<i>[Source: {esc(source.title)}]</i>")
     return "\n".join(lines)
 

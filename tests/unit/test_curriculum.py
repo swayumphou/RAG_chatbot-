@@ -230,7 +230,8 @@ def test_a_khmer_question_is_answered_in_khmer(chunks, client, monkeypatch):
     dse.answer_dse(khmer_question, client, FakeEmbedder(), 0.3, True, "en", DSE_TEST)
     # Latin script -> the chosen language.
     dse.answer_dse(course.title, client, FakeEmbedder(), 0.3, True, "en", DSE_TEST)
-    dse.answer_dse(course.title, client, FakeEmbedder(), 0.3, True, "km", DSE_TEST)
+    result = dse.answer_dse(course.title, client, FakeEmbedder(), 0.3, True, "km", DSE_TEST)
+    assert result.mode == "extractive_fallback"  # English-only draft in a Khmer chat.
     assert asked == ["km", "en", "km"]
 
 

@@ -145,6 +145,11 @@ def build_messages(question, sources, language="en") -> list[dict]:
         f"{SYSTEM_PROMPT}\n8. Write the answer in {LANGUAGES.get(language, 'English')}. "
         "Keep titles and citations exactly as given, in English."
     )
+    if language == "km":
+        system += (
+            " Explain the facts in Khmer even if the question and passages are in English. "
+            "Copy course names verbatim in English. Keep the literal [Source: <title>] format."
+        )
     user = f"<dse_sources>\n{blocks}\n</dse_sources>\n\nQuestion: {question}"
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
@@ -219,6 +224,10 @@ def answer_dse(
         return result
     if draft.startswith(NO_ANSWER):
         return DseAnswer("abstain", NO_ANSWER, [], top)
+    if language == "km" and not re.search(r"[ក-អ]", CITE_RE.sub("", draft)):
+        logger.warning("dse llm fallback: Khmer explanation missing")
+        result.mode = "extractive_fallback"
+        return result
     if citations_valid(draft, sources):
         result.mode = "llm"
         result.answer = draft

@@ -447,7 +447,8 @@ def test_restore_runs_before_every_handler():
 async def test_dse_mode_answers_from_the_curriculum(context, calls, db, monkeypatch):
     title = "Grading scale of the Data Science and Engineering (DSE) bachelor degree"
     source = dse.DseSource("passage:4", title, "passage", "85-100 = GPA 4.0 = A", 0.03, 0.8)
-    fake_dse_answer(monkeypatch, dse.DseAnswer("llm", f"A = 85-100. [Source: {title}]", [source]))
+    answer = f"និទ្ទេស A ត្រូវនឹងពិន្ទុ 85-100។ [Source: {title}]"
+    fake_dse_answer(monkeypatch, dse.DseAnswer("llm", answer, [source]))
     context.chat_data["lang"] = "km"
     await handlers.on_callback(update_for(button="mode:dse"), context)
     assert context.chat_data["mode"] == "dse"
@@ -456,8 +457,7 @@ async def test_dse_mode_answers_from_the_curriculum(context, calls, db, monkeypa
     # One answer() call, in DSE mode and the chosen language.
     await handlers.on_text(update_for("what is an A grade"), context)
     assert calls == [("what is an A grade", {"mode": "dse", "language": "km"})]
-    # Only the answer: no source list below it and no [Source: ...] tags in it.
-    assert texts(context)[-1] == "A = 85-100."
+    assert texts(context)[-1] == answer
     assert "Was this helpful?" not in texts(context)  # DSE answers are not rated
     assert db.one("SELECT COUNT(*) AS n FROM query_log")["n"] == 0  # nor logged
 

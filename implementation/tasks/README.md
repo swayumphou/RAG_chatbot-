@@ -34,6 +34,7 @@ Active task cards. One task per file. A task is small enough to implement, test,
 | T7.1 | [Dockerfile and Compose stack](T7.1-dockerfile-and-compose-stack.md) | 7 - Deployment, Configuration, and Observability | T2.9, T6.3 | REVIEW |
 | T7.5 | [CI pipeline](T7.5-ci-pipeline.md) | 7 - Deployment, Configuration, and Observability | T6.6, T7.3 | REVIEW |
 | T8.3 | [Final layout, dead code, and README](T8.3-final-layout-dead-code-and-readme.md) | 8 - Retire the Reference Product | T8.1, T8.2 | REVIEW |
+| T8.4 | [Khmer DSE Course replies](T8.4-khmer-dse-replies.md) | 8 - Retire the Reference Product | T5.1 | REVIEW |
 
 ---
 

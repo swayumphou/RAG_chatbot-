@@ -82,6 +82,14 @@ If accepted:
 - **Decision (product owner, 2026-12-06):** Gemma still must cite, and the answer service still validates every citation against the retrieved titles (rule 8 unchanged; an answer with a missing or invented citation is replaced by the extractive answer). Only the bot's display changes: `bot/format.py` `strip_citations()` removes the tags from the text the user sees, and the DSE "Sources" list is gone. In Senior Help the project cards still follow the answer. Extractive answers are unchanged (they show each passage with its title). A first version added a one-line "not an official RUPP document" note under answers that cite a project-team guide; the product owner removed it the same day (2026-12-06), so the guides' "not official RUPP" label now appears only in their titles (extractive answers) and wherever Gemma follows prompt rule 5.
 - **Consequence:** the user no longer sees which passage backs each sentence in a Gemma answer; the guarantee that it is backed by a retrieved passage is unchanged.
 
+## Amendment: Khmer DSE answers (approved by product owner)
+
+For Khmer DSE Course chats, show the English source citation alongside the
+Khmer explanation. Keep course names in English. When generation is disabled,
+fails validation or returns English prose, render recognized course facts in
+Khmer from the retrieved evidence. Label any untranslated excerpt in Khmer.
+This supersedes the citation-hiding rule for Khmer DSE replies only.
+
 ## Approval
 
 - [x] Product owner approval (2026-12-04)

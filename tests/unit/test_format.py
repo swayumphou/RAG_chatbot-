@@ -287,7 +287,7 @@ def test_citation_tags_are_hidden_from_the_answer_text():
     assert strip_citations("ជា​វគ្គ​សិក្សា [Source: DSE course: X]។") == "ជា​វគ្គ​សិក្សា។"
 
 
-def test_dse_answer_shows_only_the_answer_text():
+def test_english_dse_answer_shows_only_the_answer_text():
     import curriculum.service as dse
     from bot.format import dse_answer_text
 
@@ -295,6 +295,22 @@ def test_dse_answer_shows_only_the_answer_text():
     course = dse.DseSource("course:dl", "DSE course: DL", "course", "3 credits", 0.03, 0.8)
     with_guide = dse.DseAnswer("llm", "Get Bac II [Source: How to apply].", [guide, course])
     official = dse.DseAnswer("llm", "3 credits [Source: DSE course: DL].", [guide, course])
-    for lang in ("en", "km"):
-        assert dse_answer_text(with_guide, lang) == "Get Bac II."  # no note, no tags
-        assert dse_answer_text(official, lang) == "3 credits."
+    assert dse_answer_text(with_guide, "en") == "Get Bac II."
+    assert dse_answer_text(official, "en") == "3 credits."
+
+
+@pytest.mark.parametrize("mode", ["extractive", "extractive_fallback"])
+def test_khmer_course_reply_keeps_english_name_and_citation(mode):
+    from bot.format import dse_answer_text, esc
+    from curriculum.ingest import build_chunks
+    from curriculum.service import DseAnswer
+
+    for course in build_chunks():
+        if course.kind != "course":
+            continue
+        reply = dse_answer_text(DseAnswer(mode, None, [course]), "km")
+        name = course.title.removeprefix("DSE course: ").rsplit(" (year ", 1)[0]
+        assert f"<b>{esc(name)}</b>" in reply
+        assert "ក្រេឌីត" in reply
+        assert f"[Source: {esc(course.title)}]" in reply
+        assert "It is worth" not in reply
